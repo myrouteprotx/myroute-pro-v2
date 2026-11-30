@@ -146,8 +146,10 @@ body.mrp-modal-open *{animation-play-state:paused !important}
 (function () {
   var SB_URL = 'https://nzsjrwyozsmzsdmbvrvb.supabase.co';
   var SB_KEY = 'sb_publishable_eUrfiJrorrCFRf5uL4rXOA_JuLNhCpd';
+  var AUTH_KEY = 'sb-' + new URL(SB_URL).hostname.split('.')[0] + '-auth-token';
   var KEY = 'mrp_db_v1', PEND = 'mrp_pending_v1', PBLOB = 'mrp_pending_blobs_v1', SYNCED = 'mrp_synced_uid';
   var store = {}, pending = {}, pendingBlobs = [], listeners = {}, sb = null, uid = null, online = true;
+  var SIGNED_OUT = 'mrp_signed_out', signingOut = false;
   var viewOnly = false, dataOwner = null; // a viewer account sees the owner's data, and nothing it changes is ever saved
   function ls(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -220,9 +222,9 @@ body.mrp-modal-open *{animation-play-state:paused !important}
   window.__mrpPutPhotoDataUrl = async function (id, dataUrl) { var b = await (await fetch(dataUrl)).blob(); await putPhoto(id, b); };
 
   /* ---------- sending to the database ---------- */
-  var flushing = false, timer = null;
+  var flushing = false, timer = null, syncAbort = new AbortController();
   function setStatus(t) { var e = document.getElementById('mrpSyncStatus'); if (e) e.textContent = t; }
-  function scheduleFlush() { clearTimeout(timer); timer = setTimeout(flush, 400); }
+  function scheduleFlush() { clearTimeout(timer); if (!syncAbort.signal.aborted) timer = setTimeout(flush, 400); }
   /* A save the database REFUSES (permissions) is different from a save that could not be SENT (no signal). Refused saves are never retried:
      the local copy goes back to what the database holds, and the person is told. Unsent saves wait and retry. */
   function isDenied(e) {
@@ -234,33 +236,41 @@ body.mrp-modal-open *{animation-play-state:paused !important}
   }
   var refusedNote = '';
   function noteRefused(n) { refusedNote = n + (n === 1 ? ' change was' : ' changes were') + ' not allowed for your role and was undone'; setStatus(refusedNote); try { if (window.__mrpOnRefused) window.__mrpOnRefused(n); } catch (e) {} }
-  async function revertFromRemote(paths) {
-    for (var i = 0; i < paths.length; i++) {
+  async function revertFromRemote(refused) {
+    var paths = Object.keys(refused);
+    for (var i = 0; i < paths.length && !syncAbort.signal.aborted; i++) {
       var p = paths[i];
       try {
-        var q = await sb.from('docs').select('data').eq('owner', dataOwner || uid).eq('path', p).maybeSingle();
+        var q = await sb.from('docs').select('data').eq('owner', dataOwner || uid).eq('path', p).abortSignal(syncAbort.signal).maybeSingle();
+        if (syncAbort.signal.aborted) return;
+        if (pending[p] !== refused[p]) continue;
+        delete pending[p];
         if (q.error) continue;
         if (q.data) store[p] = q.data.data; else delete store[p];
         notify(p);
-      } catch (e) {}
+      } catch (e) {
+        if (!syncAbort.signal.aborted && pending[p] === refused[p]) delete pending[p];
+      } finally {
+        if (!syncAbort.signal.aborted) persist();
+      }
     }
   }
   async function sendOne(p) { // one document on its own; returns 'ok' | 'denied' | throws on network trouble
     var v = pending[p];
     if (v === null) {
       if (dataOwner && ['admin'].indexOf(window.__mrpRole) < 0) return 'denied';
-      var d = await sb.from('docs').delete().eq('owner', dataOwner || uid).eq('path', p);
+      var d = await sb.from('docs').delete().eq('owner', dataOwner || uid).eq('path', p).abortSignal(syncAbort.signal);
       if (d.error) { if (isDenied(d.error)) return 'denied'; throw d.error; }
       return 'ok';
     }
-    var r = await sb.from('docs').upsert([{ owner: dataOwner || uid, path: p, data: v, updated_at: new Date().toISOString() }], { onConflict: 'owner,path' });
+    var r = await sb.from('docs').upsert([{ owner: dataOwner || uid, path: p, data: v, updated_at: new Date().toISOString() }], { onConflict: 'owner,path' }).abortSignal(syncAbort.signal);
     if (r.error) { if (isDenied(r.error)) return 'denied'; throw r.error; }
     return 'ok';
   }
   async function flush() {
-    if (viewOnly || flushing || !sb || !uid) return;
+    if (viewOnly || flushing || syncAbort.signal.aborted || !sb || !uid) return;
     flushing = true;
-    var refused = [];
+    var refused = Object.create(null), refusedCount = 0;
     try {
       var paths = Object.keys(pending);
       while (paths.length) {
@@ -268,15 +278,27 @@ body.mrp-modal-open *{animation-play-state:paused !important}
         chunk.forEach(function (p) { if (pending[p] === null) del.push(p); else up.push({ owner: dataOwner || uid, path: p, data: pending[p], updated_at: new Date().toISOString() }); });
         var sentOk = {}, failedChunk = false;
         if (up.length) {
-          var r = await sb.from('docs').upsert(up, { onConflict: 'owner,path' });
+          var r = await sb.from('docs').upsert(up, { onConflict: 'owner,path' }).abortSignal(syncAbort.signal);
+          if (syncAbort.signal.aborted) return;
           if (!r.error) up.forEach(function (x) { sentOk[x.path] = 1; });
           else if (isDenied(r.error)) failedChunk = true; // one refused document spoils the whole batch: send them one at a time to find which
           else throw r.error;
         }
         if (failedChunk) {
-          for (var i = 0; i < up.length; i++) { var res = await sendOne(up[i].path); if (res === 'ok') sentOk[up[i].path] = 1; else { refused.push(up[i].path); delete pending[up[i].path]; } }
+          for (var i = 0; i < up.length; i++) {
+            var path = up[i].path, value = pending[path];
+            var res = await sendOne(path);
+            if (syncAbort.signal.aborted) return;
+            if (res === 'ok') sentOk[path] = 1;
+            else { refused[path] = value; refusedCount++; }
+          }
         }
-        for (var j = 0; j < del.length; j++) { var rd = await sendOne(del[j]); if (rd !== 'ok') { refused.push(del[j]); } delete pending[del[j]]; }
+        for (var j = 0; j < del.length; j++) {
+          var rd = await sendOne(del[j]);
+          if (syncAbort.signal.aborted) return;
+          if (rd !== 'ok') { refused[del[j]] = null; refusedCount++; }
+          else if (pending[del[j]] === null) delete pending[del[j]];
+        }
         chunk.forEach(function (p) { if (sentOk[p] && JSON.stringify(pending[p]) === JSON.stringify((up.find(function (x) { return x.path === p; }) || {}).data)) delete pending[p]; });
         persist();
       }
@@ -285,21 +307,34 @@ body.mrp-modal-open *{animation-play-state:paused !important}
         var id = pendingBlobs[0], rec = await idbGet('b', id);
         if (rec) {
           var du = await toDataUrl(rec.blob);
-          var r3 = await sb.from('blobs').upsert({ owner: dataOwner || uid, id: id, type: rec.type || rec.blob.type, data: du }, { onConflict: 'owner,id' });
+          if (syncAbort.signal.aborted) return;
+          var r3 = await sb.from('blobs').upsert({ owner: dataOwner || uid, id: id, type: rec.type || rec.blob.type, data: du }, { onConflict: 'owner,id' }).abortSignal(syncAbort.signal);
+          if (syncAbort.signal.aborted) return;
           if (r3.error) { if (isDenied(r3.error)) { refusedBlobs++; } else throw r3.error; }
         }
+        if (syncAbort.signal.aborted) return;
         pendingBlobs.shift(); persist();
       }
       online = true;
-      if (refused.length || refusedBlobs) { await revertFromRemote(refused); noteRefused(refused.length + refusedBlobs); }
+      if (refusedCount || refusedBlobs) {
+        await revertFromRemote(refused);
+        if (syncAbort.signal.aborted) return;
+        noteRefused(refusedCount + refusedBlobs);
+      }
       else setStatus('Saved');
     } catch (e) {
-      if (refused.length) { try { await revertFromRemote(refused); } catch (x) {} noteRefused(refused.length); }
+      if (syncAbort.signal.aborted) return;
+      if (refusedCount) {
+        await revertFromRemote(refused);
+        if (syncAbort.signal.aborted) return;
+        noteRefused(refusedCount);
+      }
       online = false; setStatus('Saving when back online'); setTimeout(scheduleFlush, 8000);
+    } finally {
+      flushing = false;
     }
-    flushing = false;
   }
-  window.__mrpFlush = async function () { for (var i = 0; i < 600; i++) { await flush(); if (!Object.keys(pending).length && !pendingBlobs.length) return true; await new Promise(function (r) { setTimeout(r, 500); }); } return false; };
+  window.__mrpFlush = async function () { for (var i = 0; i < 600 && !syncAbort.signal.aborted; i++) { await flush(); if (!flushing && !Object.keys(pending).length && !pendingBlobs.length) return true; await new Promise(function (r) { setTimeout(r, 500); }); } return false; };
   window.addEventListener('online', scheduleFlush);
 
   /* ---------- receiving from the database ---------- */
@@ -330,7 +365,54 @@ body.mrp-modal-open *{animation-play-state:paused !important}
       persist(); notify(rec.path);
     }).subscribe();
   }
-  function saveAuthForWorker(session) { try { idbPut('kv', 'auth', { url: SB_URL, key: SB_KEY, token: session ? session.access_token : null }); } catch (e) {} }
+  function saveAuthForWorker(session) {
+    return idb().then(function (d) {
+      return new Promise(function (resolve, reject) {
+        try {
+          // Check inside the transaction setup so a delayed token refresh cannot undo sign-out.
+          if (session && (signingOut || localStorage.getItem(SIGNED_OUT))) { resolve(); return; }
+          var t = d.transaction('kv', 'readwrite'), kv = t.objectStore('kv');
+          t.oncomplete = resolve;
+          t.onabort = function () { reject(t.error || new Error('Credential storage transaction aborted')); };
+          if (session) kv.put({ url: SB_URL, key: SB_KEY, token: session.access_token }, 'auth');
+          else kv.delete('auth');
+        } catch (e) { reject(e); }
+      }).finally(function () { d.close(); });
+    });
+  }
+
+  function showAuthStatus(message, retry) {
+    var o = document.getElementById('mrpAuthStatus');
+    if (!o) {
+      o = document.createElement('div'); o.id = 'mrpAuthStatus';
+      o.style.cssText = 'position:fixed;inset:0;z-index:100001;background:#0b1127;color:white;display:grid;place-content:center;gap:12px;padding:20px;text-align:center;font:16px system-ui';
+      document.body.appendChild(o);
+    }
+    o.textContent = message;
+    o.setAttribute('aria-live', 'polite');
+    if (retry) {
+      var button = document.createElement('button');
+      button.type = 'button'; button.textContent = 'Retry'; button.onclick = retry;
+      button.style.cssText = 'padding:10px;color:#0b1127;background:#00e6c7;border-radius:8px';
+      o.appendChild(button);
+      button.focus();
+    }
+  }
+
+  async function clearWorkerAuth() {
+    while (true) {
+      showAuthStatus('Securing sign-out on this device…');
+      try {
+        await saveAuthForWorker(null);
+        break;
+      } catch (e) {
+        console.warn('Could not clear service-worker credentials', e);
+        await new Promise(function (resolve) {
+          showAuthStatus('Could not clear saved credentials. Retry to continue.', resolve);
+        });
+      }
+    }
+  }
 
   /* ---------- sign-in screen ---------- */
   function showSignIn(msg) {
@@ -389,32 +471,84 @@ body.mrp-modal-open *{animation-play-state:paused !important}
       m.style.color = '#cad4e2'; m.textContent = 'Saving...';
       var r = await sb.auth.updateUser({ password: a });
       if (r.error) { m.style.color = '#ffb8a2'; m.textContent = r.error.message; return; }
+      localStorage.removeItem(SIGNED_OUT);
       m.style.color = '#83f2e3'; m.textContent = 'Saved. Opening the app...';
       setTimeout(function () { location.replace(location.origin + location.pathname); }, 700);
     };
   }
   window.__mrpSignOut = async function () {
-    try { if (window.__mrpFlush) await Promise.race([window.__mrpFlush(), new Promise(function (r) { setTimeout(r, 4000); })]); } catch (e) {}   /* give unsent changes a few seconds to reach the database; nothing is erased */
-    try { localStorage.setItem('mrp_signed_out', '1'); } catch (e) {}
-    try { if (sb) await sb.auth.signOut(); } catch (e) {}
-    saveAuthForWorker(null); location.reload();
+    if (signingOut) return;
+    signingOut = true;
+    localStorage.setItem(SIGNED_OUT, '1');
+    showAuthStatus('Signing out…');
+    var deadline;
+    try {
+      await Promise.race([window.__mrpFlush(), new Promise(function (resolve) { deadline = setTimeout(resolve, 4000); })]);
+    } catch (e) {
+      console.warn('Could not finish syncing before sign-out', e);
+    } finally {
+      clearTimeout(deadline);
+      syncAbort.abort();
+      clearTimeout(timer);
+    }
+    try {
+      if (sb) {
+        var result = await sb.auth.signOut({ scope: 'global' });
+        if (result.error) throw result.error;
+      } else {
+        throw new Error('Supabase unavailable');
+      }
+    } catch (e) {
+      console.warn('Could not complete global sign-out', e);
+      localStorage.removeItem(AUTH_KEY);
+      try { sessionStorage.setItem('mrp_signout_notice', 'Signed out on this device. Sign-out on other devices could not be confirmed.'); } catch (storageError) {}
+    }
+    await clearWorkerAuth();
+    location.reload();
   };
   window.__mrpWho = function () { return uid; };
 
   /* ---------- start up ---------- */
   function loadLib() { return new Promise(function (res) { if (window.supabase && window.supabase.createClient) return res(true); var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js'; s.onload = function () { res(true); }; s.onerror = function () { res(false); }; document.head.appendChild(s); }); }
   var ready = (async function () {
-    var ok = await loadLib();
-    if (!ok) { uid = localStorage.getItem('mrp_uid'); setStatus('Offline'); return; }
-    sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    var ok = await loadLib(), signedOut = localStorage.getItem(SIGNED_OUT);
+    if (signedOut) {
+      localStorage.removeItem(AUTH_KEY);
+      await clearWorkerAuth();
+    }
+    if (!ok) {
+      if (signedOut) {
+        await new Promise(function () {
+          showAuthStatus('Sign-in is unavailable. Reconnect to the internet and retry.', function () { location.reload(); });
+        });
+      }
+      uid = localStorage.getItem('mrp_uid'); setStatus('Offline'); return;
+    }
+    // Capture the explicit email callback before the SDK removes its fragment.
+    var link = new URLSearchParams(location.hash.slice(1));
+    var linkToken = link.get('access_token'), linkType = link.get('type');
+    sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { storageKey: AUTH_KEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
     try { sb.auth.onAuthStateChange(function (ev) { if (ev === 'PASSWORD_RECOVERY') window.__mrpRecovery = true; if (ev === 'PASSWORD_RECOVERY') setTimeout(showNewPassword, 300); }); } catch (e) {}
     var session = null;
     try { session = (await sb.auth.getSession()).data.session; } catch (e) {}
-    if (!session) {
-      if (!navigator.onLine && localStorage.getItem('mrp_uid') && !localStorage.getItem('mrp_signed_out')) { uid = localStorage.getItem('mrp_uid'); return; }
-      session = await showSignIn();
+    var emailSession = session && linkToken && session.access_token === linkToken;
+    var authStatus = document.getElementById('mrpAuthStatus');
+    if (authStatus) authStatus.remove();
+    if (signedOut && emailSession && linkType === 'recovery') {
+      showNewPassword();
+      await new Promise(function () {}); // The password form reloads after a successful reset.
     }
-    uid = session.user.id; try { localStorage.removeItem('mrp_signed_out'); } catch (e) {}
+    if ((signedOut && !(emailSession && linkType === 'signup')) || !session) {
+      if (!signedOut && !navigator.onLine && localStorage.getItem('mrp_uid')) { uid = localStorage.getItem('mrp_uid'); return; }
+      var notice = '';
+      try {
+        notice = sessionStorage.getItem('mrp_signout_notice') || '';
+        sessionStorage.removeItem('mrp_signout_notice');
+      } catch (e) {}
+      session = await showSignIn(notice);
+    }
+    uid = session.user.id;
+    localStorage.removeItem(SIGNED_OUT);
     // Team roles: administrator, manager, user, viewer. A person listed in the private 'members' table works on the owner's data with that role.
     // (The older 'viewers' table is still honoured as the viewer role.) Anyone not listed is the owner of their own data.
     var role = 'owner';
@@ -463,8 +597,18 @@ body.mrp-modal-open *{animation-play-state:paused !important}
       (document.body ? Promise.resolve() : new Promise(function (r) { document.addEventListener('DOMContentLoaded', r); })).then(function () { document.body.appendChild(vb); });
     } else localStorage.setItem('mrp_uid', uid);
     try { var md = (session.user && session.user.user_metadata) || {}; if (md.initials && window.__mrpProfileMode !== 'server') localStorage.setItem('mrp_init_' + uid, String(md.initials)); } catch (e) {}
-    saveAuthForWorker(session);
-    sb.auth.onAuthStateChange(function (ev, s) { if (s) saveAuthForWorker(s); });
+    var workerAuthUpdate = Promise.resolve();
+    function updateWorkerAuth(s) {
+      if (signingOut) return;
+      workerAuthUpdate = workerAuthUpdate.then(function () {
+        return saveAuthForWorker(s).catch(function (e) {
+          if (s) throw e;
+          return saveAuthForWorker(null);
+        });
+      }).catch(function (e) { console.warn('Could not update service-worker credentials', e); });
+    }
+    updateWorkerAuth(session);
+    sb.auth.onAuthStateChange(function (ev, s) { updateWorkerAuth(s); });
     try { await pull(); listen(); } catch (e) { online = false; }
     scheduleFlush();
   })();
@@ -3449,19 +3593,22 @@ Add New Stop
   </div>
   <div id="settingsModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 hidden">
     <div id="settingsPanel" class="bg-slate-900 rounded-3xl max-w-md w-full p-5 shadow-2xl border border-slate-700 overflow-y-auto max-h-[92vh]">
-      <div class="flex items-center justify-between pb-3.5 border-b border-slate-800">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center shadow-md">
+      <div class="flex items-center justify-between gap-2 pb-3.5 border-b border-slate-800">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 shrink-0 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center shadow-md">
             <i data-lucide="settings" class="w-5 h-5"></i>
           </div>
           <div>
             <h3 class="text-base font-black text-white">Settings</h3>
+            <button type="button" id="mrpSignOutBtn" onclick="window.__mrpSignOut && window.__mrpSignOut()" aria-label="Sign Out" aria-describedby="mrpSignOutScope" class="shrink-0 whitespace-nowrap px-3 py-2 text-xs font-black text-white rounded-xl border border-rose-400 bg-rose-700 hover:bg-rose-600 transition">Sign Out</button>
             <p class="text-xs text-slate-400">Your details for reports and email</p>
           </div>
         </div>
-        <button type="button" onclick="closeSettingsGuarded()" aria-label="Close settings" class="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
+        <div class="flex shrink-0 items-center gap-2">
+          <button type="button" onclick="closeSettingsGuarded()" aria-label="Close settings" class="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
       </div>
 
       <div class="mt-4 space-y-3.5">
@@ -3525,8 +3672,7 @@ Add New Stop
           <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Account &amp; Preferences</div>
           <div class="text-[11px] text-slate-400 mt-0.5 mb-2">Everything you do is saved online as you go and shows up on your other devices. <span id="mrpSyncStatus" class="font-bold text-emerald-300"></span></div>
           <div id="mrpMyRole" class="text-xs text-slate-200 mb-2" style="display:none"></div>
-          <button type="button" id="mrpSignOutBtn" onclick="window.__mrpSignOut && window.__mrpSignOut()" class="px-4 py-2 text-xs font-black text-white rounded-xl border border-rose-400 bg-rose-700 hover:bg-rose-600 transition">Sign Out</button>
-          <div class="text-[11px] text-slate-400 mt-1">Ends your session on this device and returns to the sign-in screen. Nothing is deleted.</div>
+          <div id="mrpSignOutScope" class="text-[11px] text-slate-400 mt-1">Signs you out on all devices and returns to the sign-in screen. Your saved and pending changes stay on this device.</div>
         </div>
             <div class="ap-col ap-intro">
           <div class="flex items-center justify-between gap-3">
@@ -11818,6 +11964,7 @@ Add New Stop
         ? 'Synced with your other devices'
         : 'This device only. Not sharing with your other devices.';
       settingsModal.classList.remove('hidden'); document.body.classList.add('mrp-noscroll');
+      document.getElementById('settingsPanel').scrollTop = 0;
       try { mrpTeamOpen(); } catch (e) {}
       document.getElementById('logoStatus').textContent = '';
       renderCompany();
