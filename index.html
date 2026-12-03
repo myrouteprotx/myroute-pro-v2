@@ -40,15 +40,16 @@ body.mrp-modal-open *{animation-play-state:paused !important}
   #settingsPanel > .mt-4 > *{margin-top:0!important}
   #settingsPanel > .mt-4 > .mrp-wide{grid-column:1 / -1}
 }
-#mrpAuditCard #mrpFilesEmail{padding:8px 0!important;margin:8px 0 0;border:0!important;border-top:1px solid #334155!important;border-radius:0;background:transparent!important}
-#mrpAuditCard #mrpFilesEmail .grid{gap:6px}
-#settingsPanel #mrpAuditCard #mrpFilesEmail button{min-width:0;width:auto}
+#mrpHistoryStack{display:flex;flex-direction:column;gap:12px;min-width:0}
+#mrpHistoryStack > #mrpAuditCard,#mrpHistoryStack > #mrpFilesEmail{border:1px solid #64748b;border-left:5px solid #8b5cf6;background:linear-gradient(135deg,#20203e,#0d1428 70%);min-width:0}
+#mrpHistoryStack > #mrpFilesEmail{border-left-color:#ec4899}
+#settingsPanel #mrpHistoryStack button{min-width:0;white-space:normal}
 @media (min-width:900px){
-  #settingsPanel > .mt-4 > #mrpAuditCard,#settingsPanel > .mt-4 > #mrpDataMgmt{align-self:stretch;min-height:0;min-width:0;overflow:auto;contain:size}
-  #settingsPanel > .mt-4 > #mrpAuditCard{grid-column:2}
+  #settingsPanel > .mt-4 > #mrpHistoryStack,#settingsPanel > .mt-4 > #mrpDataMgmt{align-self:stretch;min-height:0;min-width:0;overflow:auto;contain:size;grid-column:2}
+  #mrpHistoryStack > #mrpAuditCard{flex:0 0 auto}
+  #mrpHistoryStack > #mrpFilesEmail{flex:1 0 auto}
   #settingsPanel > .mt-4 > #mrpTeamCard,#settingsPanel > .mt-4 > #acctPrefs{grid-column:1}
-  #settingsPanel > .mt-4 > #mrpDataMgmt{grid-column:2}
-  #settingsPanel > .mt-4:not(:has(> #mrpAuditCard:not([style*="display: none"]))) > #mrpDataMgmt{contain:none}
+  #settingsPanel > .mt-4:not(:has(> #mrpHistoryStack:not([style*="display: none"]))) > #mrpDataMgmt{contain:none}
   #settingsPanel #mrpDataMgmt .dm-grid{grid-template-columns:minmax(0,1fr)}
   #settingsPanel #mrpDataMgmt .dm-sec{padding:8px}
 }
@@ -14482,14 +14483,14 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   /* ----- Settings: show the Audit History card for Owner / Admin ----- */
   function ensureCard() {
     var c = document.getElementById('mrpAuditCard'), team = document.getElementById('mrpTeamCard');
-    if (!isAdm()) { if (c) c.style.display = 'none'; var f = document.getElementById('mrpFilesEmail'), d = document.getElementById('mrpDataMgmt'); if (f && d && d.parentNode) d.parentNode.insertBefore(f, d.nextSibling); return; }
+    if (!isAdm()) { if (c) c.style.display = 'none'; var f = document.getElementById('mrpFilesEmail'), d = document.getElementById('mrpDataMgmt'), stack = document.getElementById('mrpHistoryStack'); if (f && d && d.parentNode) d.parentNode.insertBefore(f, d.nextSibling); if (stack) stack.style.display = 'none'; return; }
     if (!c && team && team.parentNode) {
       c = document.createElement('div'); c.id = 'mrpAuditCard'; c.className = 'p-3 rounded-2xl bg-slate-800/70 border border-slate-700';
       c.innerHTML = '<div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Audit History</div><div class="text-[11px] text-slate-400 mt-0.5 mb-2">Who changed what and when, including edited and deleted notes. Read-only.</div><button type="button" id="audOpenBtn" onclick="mrpAuditOpen()" class="px-3 py-1.5 text-xs font-bold text-white bg-slate-800 border border-slate-600 rounded-xl">Open audit history</button>';
       c.insertAdjacentHTML('beforeend', "<div class=\"mrp-admin-only mt-3 pt-3 border-t border-slate-700\">\n          <div class=\"text-[10px] font-black uppercase tracking-wider text-slate-400\">Address Checker</div>\n          <div class=\"text-[11px] text-slate-400 mt-0.5 mb-2\">Check a file of collected addresses on Google before you import it. Opens in its own page.</div>\n          <a href=\"address-checker.html\" target=\"_blank\" rel=\"noopener\" class=\"inline-block px-3 py-1.5 text-xs font-bold text-white rounded-xl\" style=\"background:#0e7490;border:1px solid #67e8f9\">Open Address Checker</a>\n        </div>");
       team.parentNode.insertBefore(c, team.nextSibling);
     }
-    if (c) { c.style.display = ''; var f = document.getElementById('mrpFilesEmail'); if (f) c.insertBefore(f, c.children[3] || null); }
+    if (c && team) { c.style.display = ''; var f = document.getElementById('mrpFilesEmail'), stack = document.getElementById('mrpHistoryStack'); if (!stack) { stack = document.createElement('div'); stack.id = 'mrpHistoryStack'; team.parentNode.insertBefore(stack, team.nextSibling); } stack.style.display = ''; stack.appendChild(c); if (f) stack.appendChild(f); }
   }
   var origTeam = window.mrpTeamOpen;
   window.mrpTeamOpen = function () { var r = origTeam && origTeam.apply(this, arguments); try { ensureCard(); } catch (e) {} return r; };
