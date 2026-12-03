@@ -534,7 +534,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     var emailSession = session && linkToken && session.access_token === linkToken;
     var authStatus = document.getElementById('mrpAuthStatus');
     if (authStatus) authStatus.remove();
-    if (signedOut && emailSession && linkType === 'recovery') {
+    if (emailSession && (linkType === 'invite' || linkType === 'recovery')) {
       showNewPassword();
       await new Promise(function () {}); // The password form reloads after a successful reset.
     }
@@ -13596,9 +13596,11 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
       if (st === 'bad_email') { msg('That email address does not look right.', true); return; }
       if (st === 'not_allowed') { msg('Only the Owner or an Administrator can add people.', true); return; }
       if (st === 'not_signed_in') { msg('Your sign-in expired. Reload the page, sign in again, and retry.', true); return; }
+      if (st === 'email_failed') { msg('Email could not be sent. Check SMTP settings or try again later.', true); return; }
       if (st !== 'ok') { msg('Could not add: ' + st, true); return; }
       document.getElementById('mrpTeamEmail').value = '';
-      if (server && res.created && res.tempPassword) showTemp(em, role, res.tempPassword);
+      if (server && res.emailSent) msg('Invitation email requested for ' + em + '. Ask them to check their inbox and spam folder.');
+      else if (server && res.created && res.tempPassword) showTemp(em, role, res.tempPassword);
       else msg((server ? 'That person already had a login. ' : '') + 'Added as ' + NAMES[role] + '. They get this access the next time they open or reload the app.' + (role === 'user' ? ' Next, choose who they report to and set their name and initials in the list below.' : ' Set their name and initials in the list below.'));
       mrpTeamLoad();
     } catch (e) { msg(fail(e), true); }
