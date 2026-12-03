@@ -14751,8 +14751,8 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   window.mrpAssignmentHeader = function(v) {
     if (!v) return '';
     var a = v.assignedTo ? who(v.assignedTo) : null;
-    var label = a ? a.name + (a.role ? ' / ' + a.role.charAt(0).toUpperCase()+a.role.slice(1) : '') : 'Assigned To';
-    return '<span class="mrp-assignment-heading" data-assignment-header><span> / </span>'+(canAssign()?'<button type="button" class="'+(a?'mrp-assigned-name':'as-btn')+'" data-assignment-id="'+esc(v.id)+'" onclick="mrpQuickAssign(this)">'+esc(label)+'</button>':'<span>'+esc(a?label:'Unassigned')+'</span>')+'</span>';
+    var label = a ? 'Assigned to ' + a.name + (a.role ? ' / ' + a.role.charAt(0).toUpperCase()+a.role.slice(1) : '') : 'Assigned To';
+    return '<span class="mrp-assignment-heading" data-assignment-header><span> — </span>'+(canAssign()?'<button type="button" class="'+(a?'mrp-assigned-name':'as-btn')+'" data-assignment-id="'+esc(v.id)+'" onclick="mrpQuickAssign(this)">'+esc(label)+'</button>':'<span>'+esc(a?label:'Unassigned')+'</span>')+'</span>';
   };
   window.mrpAssignmentHeaderById = function(id){return window.mrpAssignmentHeader(recs().find(function(v){return v.id===id;}));};
   window.mrpQuickAssign = async function(btn) {
