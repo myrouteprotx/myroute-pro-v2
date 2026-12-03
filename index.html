@@ -6429,6 +6429,7 @@ Add New Stop
       const pg = document.getElementById('detailPage');
       pg.classList.remove('hidden'); pg.scrollTop = 0;
       if (window.mrpRememberOpenedFile) window.mrpRememberOpenedFile(kind,id);
+      if (window.mrpRequiredVisitPanel) window.mrpRequiredVisitPanel(kind,id);
       document.body.style.overflow = 'hidden';
       if (window.lucide) lucide.createIcons();
     }
@@ -13926,12 +13927,89 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     var others = cmembers.filter(function (m) { return m.conv_id === c.id && m.user_id !== me; }).map(function (m) { return nm(m.user_id); });
     return others.join(', ') || 'Conversation';
   }
-  function unread(c) { var cm = cmembers.find(function (m) { return m.conv_id === c.id && m.user_id === me; }); var lr = cm ? cm.last_read_at : 0; return msgs.filter(function (x) { return x.conv_id === c.id && x.sender !== me && x.created_at > lr; }).length; }
+
+  var actionItems=[],actionUser=null,actionError='',actionReady=false;
+  var actionFields={businessName:'Business name',streetAddress:'Address',clientName:'Contact name',clientRole:'Contact job title',phone:'Phone',email:'Email',visitDate:'Visit date',visitTime:'Visit time',followUpDate:'Reach-back date',visitStatus:'Outcome status',visitResult:'Result of visit',currentStatus:'Current status',preferredContact:'Preferred contact',notes:'Notes'};
+  function actionAllowed(){return !window.__mrpViewAs&&['owner','admin','manager'].includes(window.__mrpRole);}
+  function pendingActions(){return actionItems.filter(a=>a.assigned_to===me&&!a.completed_at);}
+  async function loadActions(){
+    var uid=me;
+    if(actionUser!==uid){actionItems=[];actionUser=uid;actionReady=false;}
+    try{
+      var q=window.__mrpViewAs?await window.__mrpRpc('mrp_action_preview',{p_member:uid}):await db('mrp_action_items').select('*').order('created_at',{ascending:false});
+      if(q.error)throw q.error;if(me!==uid)return;
+      actionItems=q.data||[];actionReady=true;actionError='';
+    }catch(e){if(me!==uid)return;actionError=String(e.message||e);}
+    var panel=document.getElementById('mrpRequiredVisit');if(panel&&panel.dataset.path)actionVisitPanel(panel.dataset.path);
+  }
+  var aInput='width:100%;box-sizing:border-box;padding:8px;border:1px solid #64748b;border-radius:8px;background:#0f172a;color:#fff;font:inherit;';
+  function actionCards(items){return items.map(a=>{
+    var done=!!a.completed_at,today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Chicago'});
+    return '<div style="margin-top:8px;padding:10px;border:1px solid '+(done?'#34d399':'#fb7185')+';border-radius:10px;background:#111827;color:#fff;white-space:normal"><b style="color:'+(done?'#86efac':'#fda4af')+'">'+(done?'COMPLETED · '+esc(a.completed_initials||nm(a.completed_by))+' · '+ct(a.completed_at)+' CT':(a.due_on&&a.due_on<today?'OVERDUE':'REQUIRED · OPEN')+(a.due_on?' · Due '+esc(a.due_on):''))+'</b><div style="font-weight:800;font-size:14px;margin:5px 0">'+esc(a.kind==='field'?(actionFields[a.field_key]||a.field_key):({call:'Phone call',follow_up:'Follow up',custom:'Custom action'}[a.kind]||a.kind))+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(a.instructions)+'</div><div style="font-size:11px;color:#cbd5e1;margin-top:6px">Assigned by '+esc(nm(a.assigned_by))+' · To '+esc(nm(a.assigned_to))+'</div>'+(done?'<div style="white-space:pre-wrap;margin-top:6px">'+esc(a.outcome)+'</div>':(!window.__mrpViewAs&&a.assigned_to===me?'<button type="button" style="'+BTN2+';margin-top:8px" onclick="mrpRequiredComplete(\''+esc(a.id)+'\')">Record completion</button>':''))+'</div>';
+  }).join('');}
+  function actionClose(){var el=document.getElementById('mrpReqDialog');if(el)el.remove();}
+  window.mrpRequiredClose=actionClose;
+  function actionDialog(title){
+    actionClose();var ov=document.createElement('div');ov.id='mrpReqDialog';ov.style.cssText='position:fixed;inset:0;z-index:260;background:#020617dd;display:flex;align-items:center;justify-content:center;padding:12px';
+    ov.innerHTML='<section role="dialog" aria-modal="true" aria-label="'+esc(title)+'" style="width:100%;max-width:650px;max-height:90vh;overflow:auto;background:#0b1226;border:1px solid #5eead4;border-radius:16px;padding:16px;color:#fff"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:18px">'+esc(title)+'</b><button onclick="mrpRequiredClose()" style="'+BTN+'">Close</button></div></section>';
+    document.body.appendChild(ov);return ov.firstElementChild;
+  }
+  window.mrpRequiredComplete=function(id){
+    if(window.__mrpViewAs)return;
+    var a=actionItems.find(x=>x.id===id&&x.assigned_to===me&&!x.completed_at);if(!a)return;
+    var m=actionDialog('Complete action item');
+    m.innerHTML+='<p style="white-space:pre-wrap">'+esc(a.instructions)+'</p><p style="color:#cbd5e1">'+(a.kind==='field'?'Save the requested field first. The server checks your edit history.':'Describe the work and outcome.')+'</p><textarea id="mrpReqOutcome" rows="4" maxlength="2000" placeholder="Describe completed work" style="'+aInput+'"></textarea><div id="mrpReqError" role="alert" style="color:#fda4af;margin:8px 0"></div><button id="mrpReqSubmit" style="'+BTN2+'">Submit completion</button>';
+    m.querySelector('#mrpReqSubmit').onclick=async function(){
+      var btn=this,out=m.querySelector('#mrpReqOutcome').value.trim(),er=m.querySelector('#mrpReqError');
+      if(out.length<3){er.textContent='Please enter the outcome.';return;}btn.disabled=true;
+      try{var q=await window.__mrpRpc('mrp_action_complete',{p_id:id,p_outcome:out});if(q.error)throw q.error;actionClose();await load();if(document.getElementById('mrpMsg'))render();}
+      catch(e){er.textContent=String(e.message||e);btn.disabled=false;}
+    };
+  };
+  function addActionRow(host){
+    var row=document.createElement('div');row.className='mrpReqRow';row.style.cssText='padding:10px;margin:8px 0;border:1px solid #475569;border-radius:10px;display:grid;gap:7px';
+    row.innerHTML='<select aria-label="Action type" class="mrpReqKind" style="'+aInput+'"><option value="field">Update a visit field</option><option value="call">Make a phone call</option><option value="follow_up">Reach back / follow up</option><option value="custom">Custom action</option></select><select aria-label="Visit field" class="mrpReqField" style="'+aInput+'">'+Object.keys(actionFields).map(k=>'<option value="'+k+'">'+esc(actionFields[k])+'</option>').join('')+'</select><textarea rows="2" class="mrpReqInstructions" maxlength="2000" placeholder="Required instructions" style="'+aInput+'"></textarea><label>Due date (optional)<input class="mrpReqDue" type="date" style="'+aInput+'"></label><button type="button" style="'+BTN+';justify-self:end">Remove item</button>';
+    row.querySelector('.mrpReqKind').onchange=function(){row.querySelector('.mrpReqField').hidden=this.value!=='field';};
+    row.querySelector('button').onclick=function(){row.remove();};host.appendChild(row);
+  }
+  window.mrpRequiredCompose=async function(path,cid,fromNew){
+    if(!actionAllowed())return;
+    var draft=path?null:document.getElementById(fromNew?'mrpNmBody':'mrpMsgText'),body=draft?draft.value:'';
+    var chosen=fromNew?Array.from(document.querySelectorAll('#mrpNmList input:checked')).map(x=>x.value):[];
+    if(!path&&linked){var v=msgVisit(linked);if(v)path='visits/'+v.id;}
+    if(!loaded)await load();if(!actionAllowed())return;
+    var m=actionDialog('Send required action items'),recipients=people.filter(p=>p.uid!==me&&['admin','manager','user'].includes(p.role));
+    var cr=cid?cmembers.filter(x=>x.conv_id===cid&&x.user_id!==me).map(x=>x.user_id):[];
+    if(!chosen.length&&cr.length===1)chosen=cr;
+    m.innerHTML+='<p style="color:#cbd5e1">Your employee receives a private message and the linked visit file. Required alerts stay open until all actions are completed.</p><label>Assign to<select id="mrpReqTo" style="'+aInput+'"><option value="">Choose employee</option>'+recipients.map(p=>'<option value="'+esc(p.uid)+'"'+(chosen.length===1&&chosen[0]===p.uid?' selected':'')+'>'+esc(nm(p.uid))+'</option>').join('')+'</select></label><label>Visit file<select id="mrpReqVisit" style="'+aInput+'"><option value="">Choose a visit</option>'+visits.filter(v=>v.fileNo).map(v=>'<option value="'+esc('visits/'+v.id)+'"'+(path==='visits/'+v.id?' selected':'')+'>'+esc('#'+v.fileNo+' · '+(v.businessName||v.streetAddress||'Visit'))+'</option>').join('')+'</select></label><label>Message<textarea id="mrpReqBody" rows="3" maxlength="3900" style="'+aInput+'" placeholder="Please complete...">'+esc(body)+'</textarea></label><div id="mrpReqRows"></div><button id="mrpReqAdd" style="'+BTN+'">+ Add another action item</button><div id="mrpReqError" role="alert" style="color:#fda4af;margin:8px 0"></div><button id="mrpReqSubmit" style="'+BTN2+';height:auto;min-height:38px">Send message &amp; required actions</button>';
+    var host=m.querySelector('#mrpReqRows');addActionRow(host);m.querySelector('#mrpReqAdd').onclick=()=>{if(host.children.length<20)addActionRow(host);};
+    m.querySelector('#mrpReqSubmit').onclick=async function(){
+      var btn=this,er=m.querySelector('#mrpReqError'),to=m.querySelector('#mrpReqTo').value,p=m.querySelector('#mrpReqVisit').value;
+      var items=Array.from(host.querySelectorAll('.mrpReqRow')).map(row=>({kind:row.querySelector('.mrpReqKind').value,field_key:row.querySelector('.mrpReqField').value,instructions:row.querySelector('.mrpReqInstructions').value.trim(),due_on:row.querySelector('.mrpReqDue').value}));
+      if(!to||!p||!items.length||items.some(x=>!x.instructions)){er.textContent='Choose an employee and visit, and enter instructions for every action.';return;}
+      btn.disabled=true;
+      try{var q=await window.__mrpRpc('mrp_action_send',{p_path:p,p_to:to,p_body:m.querySelector('#mrpReqBody').value,p_items:items});if(q.error)throw q.error;actionClose();linked=null;if(draft)draft.value='';await window.mrpMsgOpen(q.data);}
+      catch(e){er.textContent=String(e.message||e);btn.disabled=false;}
+    };
+  };
+  function actionVisitPanel(path){
+    var root=document.getElementById('detailBody');if(!root)return;
+    var panel=document.getElementById('mrpRequiredVisit');
+    if(!panel){panel=document.createElement('section');panel.id='mrpRequiredVisit';panel.style.cssText='margin:12px 0;padding:12px;border:1px solid #475569;border-radius:14px;background:#0b1226;color:white';root.appendChild(panel);}
+    panel.dataset.path=path;var items=actionItems.filter(a=>a.visit_path===path);
+    panel.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-size:16px">Action Items</b>'+(actionAllowed()?'<button type="button" style="'+BTN2+'" id="mrpReqFromVisit">+ Assign action items</button>':'')+'</div>'+(actionError?'<p style="color:#fda4af">Action items could not be loaded.</p>':!actionReady?'<p>Loading action items…</p>':items.length?actionCards(items):'<p style="color:#94a3b8">No action items for this visit.</p>');
+    var b=panel.querySelector('#mrpReqFromVisit');if(b)b.onclick=()=>window.mrpRequiredCompose(path,null,false);
+  }
+  window.mrpRequiredVisitPanel=function(kind,id){if(kind==='visit'){actionVisitPanel('visits/'+id);if(window.__mrpUid&&!actionReady)load();}};
+  var reqStyle=document.createElement('style');reqStyle.textContent='@keyframes mrpRequiredRed{0%,100%{box-shadow:0 0 0 2px #ef4444,0 0 16px #ef4444}50%{box-shadow:0 0 0 2px #7f1d1d}}.mrpRequiredAlert{outline:2px solid #ef4444!important;animation:mrpRequiredRed 1.2s ease-in-out infinite!important}@media(prefers-reduced-motion:reduce){.mrpRequiredAlert{animation:none!important}}';document.head.appendChild(reqStyle);
+
+  function unread(c) { var cm = cmembers.find(function (m) { return m.conv_id === c.id && m.user_id === me; }); var lr = cm ? cm.last_read_at : 0; var ids=new Set(msgs.filter(x=>x.conv_id===c.id&&x.sender!==me&&x.created_at>lr).map(x=>x.id)); pendingActions().filter(a=>a.conv_id===c.id).forEach(a=>ids.add(a.message_id)); return ids.size; }
   function totalUnread() { return convs.reduce(function (n, c) { return n + unread(c); }, 0); }
   function badge() {
     var n = totalUnread(), b = document.getElementById('mrpMsgHdrBadge'), btn = document.getElementById('mrpMsgHdrBtn');
     if (btn) { btn.style.display = window.__mrpRole ? 'inline-flex' : 'none'; btn.setAttribute('aria-label', 'Team Messaging' + (n ? ', ' + n + ' unread' : '')); }
     if (b) { b.textContent = n > 99 ? '99+' : String(n); b.style.display = n ? 'block' : 'none'; }
+    var pending=pendingActions().length; if(btn){btn.classList.toggle('mrpRequiredAlert',pending>0);if(pending)btn.setAttribute('aria-label','Team Messaging, '+pending+' required action items pending');} var tracker=document.getElementById('tabBtnTracker');if(tracker){tracker.classList.toggle('mrpRequiredAlert',pending>0);tracker.title=pending?pending+' required action items pending':'';}
     try { document.title = document.title.replace(/^\(\d+\)\s*/, ''); if (n) document.title = '(' + n + ') ' + document.title; } catch (e) {}
   }
   var seen = null, convQ = '', openedMark = {};
@@ -13969,6 +14047,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
         convs = preview.data.conversations;
         msgs = preview.data.messages;
         loaded = true;
+        await loadActions();
         badge();
         return;
       }
@@ -13978,6 +14057,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
       var ms = await db('mrp_messages').select('id,conv_id,sender,body,visit_no,created_at').order('created_at', { ascending: true }).limit(1500); if (ms.error) throw ms.error; msgs = ms.data || [];
       notifyNew(ms.data || []);
       loaded = true;
+      await loadActions();
     } catch (e) {
       var t = String((e && e.message) || e || '');
       err = /could not find|does not exist|schema cache|relation/i.test(t) ? 'Messaging has not been set up in Supabase yet. Run v2-07-messaging-and-file-numbers.sql once, then reload.' : t.slice(0, 160);
@@ -14056,7 +14136,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
       if (isNew && !shownNew) { shownNew = true; div = '<div style="text-align:center;font-size:11px;font-weight:900;color:#fda4af;margin:6px 0;border-top:1px solid #7f1d1d;padding-top:4px">New messages</div>'; }
       return div + '<div style="display:flex;flex-direction:column;align-items:' + (mine ? 'flex-end' : 'flex-start') + ';margin-bottom:8px"><div style="font-size:10px;color:#94a3b8">' + (mine ? 'You' : esc(nm(x.sender))) + ' &middot; ' + ct(x.created_at) + ' CT' + (mine ? ' &middot; &#10003; Delivered' : '') + '</div>'
         + '<div style="max-width:85%;'+(attached?'width:460px;box-sizing:border-box;padding:14px 16px;':'padding:7px 10px;')+'border-radius:12px;background:' + (mine ? '#0e7490' : (isNew ? '#3b1d4f' : '#1e293b')) + ';color:#fff;white-space:pre-wrap;word-break:break-word;' + (isNew ? 'border:1px solid #f472b6' : '') + '">'
-        + (attached ? '<div style="font-size:18px;font-weight:800;line-height:1.45;padding:2px 0 12px;color:#fff;overflow-wrap:anywhere">'+esc(body)+'</div><div style="border-top:1px solid rgba(255,255,255,.3);padding-top:9px;white-space:normal"><div style="font-size:11px;font-weight:600;color:#e0f2fe">Attached visit file</div>'+msgVisitCard(x.visit_no,c.id,path)+'</div>' : esc(x.body)) + '</div></div>';
+        + (attached ? '<div style="font-size:18px;font-weight:800;line-height:1.45;padding:2px 0 12px;color:#fff;overflow-wrap:anywhere">'+esc(body)+'</div><div style="border-top:1px solid rgba(255,255,255,.3);padding-top:9px;white-space:normal"><div style="font-size:11px;font-weight:600;color:#e0f2fe">Attached visit file</div>'+msgVisitCard(x.visit_no,c.id,path)+'</div>' : esc(x.body)) + actionCards(actionItems.filter(a=>a.message_id===x.id)) + '</div></div>';
     }).join('') || '<div style="color:#94a3b8">No messages yet. Say hello below.</div>';
     var who = c.kind === 'group' ? '<div style="font-size:11px;color:#94a3b8;padding:0 14px 6px">Group: ' + mem.map(function (m) { return esc(nm(m.user_id)); }).join(', ') + ' &middot; <button type="button" onclick="mrpMsgAdd(\'' + c.id + '\')" style="color:#5eead4;font-weight:800;text-decoration:underline">Add person</button></div>' : '<div style="font-size:11px;color:#94a3b8;padding:0 14px 6px">Private conversation. Only you and ' + esc(convTitle(c)) + ' can see it.</div>';
     if (window.__mrpViewAs) {
@@ -14065,7 +14145,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     }
     return '<div style="padding:10px 14px 4px;font-weight:900;color:#fff;display:flex;align-items:center;gap:8px"><button type="button" class="mm-back" onclick="mrpMsgBack()" style="' + BTN + '">&larr; Back</button><span>' + esc(convTitle(c)) + '</span></div>' + who
       + '<div id="mrpMsgThread" style="flex:1;overflow-y:auto;padding:8px 14px">' + rows + '</div>'
-      + '<div style="border-top:1px solid #1e293b;padding:8px 14px"><div id="mrpMsgLinkRow" style="margin-bottom:6px">' + linkRow() + '</div>'
+      + '<div style="border-top:1px solid #1e293b;padding:8px 14px"><div id="mrpMsgLinkRow" style="margin-bottom:6px">' + linkRow() + '</div>' + (actionAllowed()?'<button type="button" style="'+BTN+';margin-bottom:6px" onclick="mrpRequiredCompose(null,\''+esc(c.id)+'\',false)">+ Required action items</button>':'')
       + '<div style="display:flex;gap:8px"><textarea id="mrpMsgText" rows="2" maxlength="4000" placeholder="Write a message" style="flex:1;padding:8px;border-radius:10px;background:#0f172a;border:1px solid #475569;color:#fff;font-size:14px;resize:none" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey&&window.innerWidth>560){event.preventDefault();mrpMsgSend(\'' + c.id + '\')}"></textarea><button type="button" id="mrpMsgSendBtn" onclick="mrpMsgSend(\'' + c.id + '\')" style="' + BTN2 + ';height:auto;min-width:72px">Send</button></div><div id="mrpMsgErr" style="color:#fda4af;font-size:12px;min-height:14px;margin-top:4px"></div></div>';
   }
   window.mrpMsgBack = function () { openId = null; render(); };
@@ -14115,6 +14195,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
       + '<label style="display:block;padding:8px 10px;border:1px solid #475569;border-radius:10px"><input type="radio" name="mrpNmMode" value="group"> <b style="color:#fff">Group Conversation</b><div style="color:#94a3b8;font-size:11px;margin-left:20px">One shared conversation. Everyone chosen sees every message and can reply.</div></label>'
       + '<input id="mrpNmTitle" placeholder="Group name (optional)" style="width:100%;margin-top:8px;padding:8px;border-radius:10px;background:#0f172a;border:1px solid #475569;color:#fff;font-size:13px"></div>'
       + '<textarea id="mrpNmBody" rows="3" maxlength="4000" placeholder="Write your message" style="width:100%;margin-top:12px;padding:8px;border-radius:10px;background:#0f172a;border:1px solid #475569;color:#fff;font-size:13px"></textarea>'
+      + (actionAllowed()?'<button type="button" style="'+BTN+';margin-top:8px" onclick="mrpRequiredCompose(null,null,true)">+ Required action items</button>':'')
       + '<div id="mrpNmMsg" style="color:#fda4af;font-size:12px;min-height:16px;margin-top:4px"></div>'
       + '<div style="display:flex;gap:8px;margin-top:8px"><button type="button" onclick="mrpNmSend()" style="' + BTN2 + '">Send</button><button type="button" onclick="mrpMsgOpen()" style="' + BTN + '">Cancel</button></div></div>');
     mrpNmMode();
