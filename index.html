@@ -3686,22 +3686,22 @@ Add New Stop
           </div>
         </div>
           </div>
+          <div class="mt-3 pt-3 border-t border-slate-700"><div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Notifications</div><div id="mrpArrangeWrap" class="mt-2.5 flex flex-wrap gap-2">
+            <button type="button" onclick="mrpEnablePush()" class="px-3 py-1.5 text-xs font-bold text-white bg-sky-700 hover:bg-sky-600 border border-sky-400 rounded-xl transition">Turn on 8:00 AM route notification</button>
+            <button type="button" onclick="mrpTestPush()" class="px-3 py-1.5 text-xs font-bold text-white bg-slate-700 hover:bg-slate-600 border border-slate-400 rounded-xl transition">Send a test notification</button>
+            <div id="pushStatus" class="w-full text-[11px] font-semibold text-slate-300" role="status"></div>
+          </div></div>
+          <div id="homeAddrCard" class="p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
+          <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Route start and finish addresses</div>
+          <div class="text-[11px] text-slate-400 mt-0.5 mb-2">"Plan my route" leaves from and returns to your default address. Click an address to edit it, pick the default, then tap Save. <span id="homeAddrStatus" class="font-bold text-emerald-300"></span></div>
+          <div id="homeAddrList" class="mb-2"></div>
+          <div class="flex justify-end"><button type="button" id="homeSaveBtn" onclick="homeSaveAll()" class="hsave">Save</button></div>
+        </div>
         </div>
 
         <div id="settingsSyncCard" style="display:none" aria-hidden="true" class="p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
           <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Sync status</div>
           <div id="settingsSyncStatus" class="text-xs text-slate-200 font-semibold mt-1">This device only</div>
-        </div>
-
-        <div id="mrpAdminCard" class="p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
-          <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Administrator</div>
-          <div class="text-xs text-slate-200 font-semibold mt-1">Your Name</div>
-          <div class="text-[11px] text-slate-400 mt-0.5">Deleting a visit requires the administrator password.</div>
-          <div id="mrpArrangeWrap" class="mt-2.5 flex flex-wrap gap-2">
-            <button type="button" onclick="mrpEnablePush()" class="px-3 py-1.5 text-xs font-bold text-white bg-sky-700 hover:bg-sky-600 border border-sky-400 rounded-xl transition">Turn on 8:00 AM route notification</button>
-            <button type="button" onclick="mrpTestPush()" class="px-3 py-1.5 text-xs font-bold text-white bg-slate-700 hover:bg-slate-600 border border-slate-400 rounded-xl transition">Send a test notification</button>
-            <div id="pushStatus" class="w-full text-[11px] font-semibold text-slate-300" role="status"></div>
-          </div>
         </div>
 
         <div class="p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
@@ -3711,19 +3711,6 @@ Add New Stop
             <button type="button" onclick="closeSettings(); fuVisitId = null; openLibrary('manage')" class="px-3 py-2.5 text-xs font-black text-white bg-fuchsia-600 border border-white/50 rounded-xl">My Files</button>
             <button type="button" id="bulkEmailSettingsBtn" onclick="closeSettings(); bmOpen()" class="px-3 py-2.5 text-xs font-black text-white bg-gradient-to-r from-emerald-500 to-teal-500 border border-white/50 rounded-xl">Bulk email</button>
           </div>
-        </div>
-
-        <div id="homeAddrCard" class="p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
-          <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Route start and finish addresses</div>
-          <div class="text-[11px] text-slate-400 mt-0.5 mb-2">"Plan my route" leaves from and returns to your default address. Click an address to edit it, pick the default, then tap Save. <span id="homeAddrStatus" class="font-bold text-emerald-300"></span></div>
-          <div id="homeAddrList" class="mb-2"></div>
-          <div class="flex justify-end"><button type="button" id="homeSaveBtn" onclick="homeSaveAll()" class="hsave">Save</button></div>
-        </div>
-
-        <div class="mrp-admin-only p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
-          <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Address Checker</div>
-          <div class="text-[11px] text-slate-400 mt-0.5 mb-2">Check a file of collected addresses on Google before you import it. Opens in its own page.</div>
-          <a href="address-checker.html" target="_blank" rel="noopener" class="inline-block px-3 py-1.5 text-xs font-bold text-white rounded-xl" style="background:#0e7490;border:1px solid #67e8f9">Open Address Checker</a>
         </div>
 
         <div id="mrpDataMgmt" class="mrp-wide p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
@@ -13536,7 +13523,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   function renderV2(rows, box) {
     window.mrpTeamRows = rows;
     var mine = (window.__mrpRole === 'owner' || window.__mrpRole === 'admin'), ro = !mine;
-    var head = window.__mrpRole === 'owner' ? '<div class="p-3 text-xs text-slate-300 border-b border-slate-700"><b>You are the Owner.</b> Your account cannot be changed or removed by anyone else.</div>' : '';
+    var head = '';
     if (!rows.length) { box.innerHTML = head + '<div class="p-3 text-xs text-slate-400">' + (ro ? 'No Users are assigned to you yet. The Owner or an Administrator assigns Users to Managers.' : 'Nobody added yet.') + '</div>'; return; }
     var managers = rows.filter(function (m) { return m.role === 'manager'; });
     box.innerHTML = head + rows.map(function (m) {
@@ -14488,6 +14475,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     if (!c && team && team.parentNode) {
       c = document.createElement('div'); c.id = 'mrpAuditCard'; c.className = 'p-3 rounded-2xl bg-slate-800/70 border border-slate-700';
       c.innerHTML = '<div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Audit History</div><div class="text-[11px] text-slate-400 mt-0.5 mb-2">Who changed what and when, including edited and deleted notes. Read-only.</div><button type="button" id="audOpenBtn" onclick="mrpAuditOpen()" class="px-3 py-1.5 text-xs font-bold text-white bg-slate-800 border border-slate-600 rounded-xl">Open audit history</button>';
+      c.insertAdjacentHTML('beforeend', "<div class=\"mrp-admin-only mt-3 pt-3 border-t border-slate-700\">\n          <div class=\"text-[10px] font-black uppercase tracking-wider text-slate-400\">Address Checker</div>\n          <div class=\"text-[11px] text-slate-400 mt-0.5 mb-2\">Check a file of collected addresses on Google before you import it. Opens in its own page.</div>\n          <a href=\"address-checker.html\" target=\"_blank\" rel=\"noopener\" class=\"inline-block px-3 py-1.5 text-xs font-bold text-white rounded-xl\" style=\"background:#0e7490;border:1px solid #67e8f9\">Open Address Checker</a>\n        </div>");
       team.parentNode.insertBefore(c, team.nextSibling);
     }
     if (c) c.style.display = '';
