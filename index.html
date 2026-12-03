@@ -14656,13 +14656,24 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   function norm(x) { return String(x == null ? '' : x).toLowerCase().trim(); }
   function rank(v, q) {
     var f = window.mrpFileRank(v,q), t = norm(q);
-    var fields = [v.businessName,v.homeownerName,v.ownerName,v.clientName,v.contactName,v.clientRole,v.streetAddress,v.address,v.city,v.state,v.zip,v.zipCode,v.postalCode,v.phone,v.email,v.contactPhone,v.contactEmail,v.groupName,v.fileNo].map(norm).filter(Boolean);
+    var names = [v.businessName,v.homeownerName,v.ownerName].map(norm).filter(Boolean);
+    var contacts = [v.clientName,v.contactName].map(norm).filter(Boolean);
+    var secondary = [v.clientRole,v.streetAddress,v.address,v.city,v.state,v.zip,v.zipCode,v.postalCode,v.phone,v.email,v.contactPhone,v.contactEmail,v.groupName,v.fileNo].map(norm).filter(Boolean);
     var phones = [v.phone,v.contactPhone].map(function(x){return String(x || '').replace(/\D/g,'');});
     var digits = t.replace(/\D/g,'');
-    if (f === 0 || fields.some(function(x){return x === t;})) return 0;
-    if (f === 1 || fields.some(function(x){return x.indexOf(t) === 0;})) return 1;
-    if (f >= 0 || fields.some(function(x){return x.indexOf(t) >= 0;}) || (/^[+\d\s().-]+$/.test(t) && digits && phones.some(function(x){return x.indexOf(digits)>=0;}))) return 2;
-    if (t.split(/\s+/).every(function(w){return fields.some(function(x){return x.indexOf(w)>=0;});})) return 3;
+    function match(fields) {
+      if (fields.some(function(x){return x === t;})) return 0;
+      if (fields.some(function(x){return x.indexOf(t) === 0;})) return 1;
+      if (fields.some(function(x){return x.indexOf(t) >= 0;})) return 2;
+      if (t.split(/\s+/).every(function(w){return fields.some(function(x){return x.indexOf(w)>=0;});})) return 3;
+      return -1;
+    }
+    if (f >= 0) return f;
+    var n = match(names); if (n >= 0) return 4+n;
+    var c = match(contacts); if (c >= 0) return 8+c;
+    var d = match(secondary); if (d >= 0) return 12+d;
+    if (/^[+\d\s().-]+$/.test(t) && digits && phones.some(function(x){return x.indexOf(digits)>=0;})) return 14;
+    if (match(names.concat(contacts,secondary)) >= 0) return 16;
     return -1;
   }
   function universalFind(q) {
