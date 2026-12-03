@@ -40,7 +40,18 @@ body.mrp-modal-open *{animation-play-state:paused !important}
   #settingsPanel > .mt-4 > *{margin-top:0!important}
   #settingsPanel > .mt-4 > .mrp-wide{grid-column:1 / -1}
 }
-@media (min-width:900px){#settingsPanel > .mt-4 > div.p-3:has(> .grid > button[onclick*="openLibrary"]){align-self:stretch}}
+#mrpAuditCard #mrpFilesEmail{padding:8px 0!important;margin:8px 0 0;border:0!important;border-top:1px solid #334155!important;border-radius:0;background:transparent!important}
+#mrpAuditCard #mrpFilesEmail .grid{gap:6px}
+#settingsPanel #mrpAuditCard #mrpFilesEmail button{min-width:0;width:auto}
+@media (min-width:900px){
+  #settingsPanel > .mt-4 > #mrpAuditCard,#settingsPanel > .mt-4 > #mrpDataMgmt{align-self:stretch;min-height:0;min-width:0;overflow:auto;contain:size}
+  #settingsPanel > .mt-4 > #mrpAuditCard{grid-column:2}
+  #settingsPanel > .mt-4 > #mrpTeamCard,#settingsPanel > .mt-4 > #acctPrefs{grid-column:1}
+  #settingsPanel > .mt-4 > #mrpDataMgmt{grid-column:2}
+  #settingsPanel > .mt-4:not(:has(> #mrpAuditCard:not([style*="display: none"]))) > #mrpDataMgmt{contain:none}
+  #settingsPanel #mrpDataMgmt .dm-grid{grid-template-columns:minmax(0,1fr)}
+  #settingsPanel #mrpDataMgmt .dm-sec{padding:8px}
+}
 #mrpTeamCard .team-f select,#mrpTeamList select{min-width:132px;height:36px;padding:0 28px 0 10px!important;line-height:34px;text-align:left;text-overflow:clip;white-space:nowrap}
 #mrpTeamList .tm-row{padding:8px 10px;border-bottom:1px solid rgba(51,65,85,.7);display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;align-items:center}
 #mrpTeamList .tm-name{font-size:12px;font-weight:800;color:#fff;text-align:left;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3704,7 +3715,7 @@ Add New Stop
           <div id="settingsSyncStatus" class="text-xs text-slate-200 font-semibold mt-1">This device only</div>
         </div>
 
-        <div class="p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
+        <div id="mrpFilesEmail" class="p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
           <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Files and email wording</div>
           <div class="text-[11px] text-slate-400 mt-0.5 mb-2">Uploaded files and email templates live under My Files. Bulk email sends to many people at once.</div>
           <div class="grid grid-cols-3 gap-2">
@@ -3713,7 +3724,7 @@ Add New Stop
           </div>
         </div>
 
-        <div id="mrpDataMgmt" class="mrp-wide p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
+        <div id="mrpDataMgmt" class="p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
           <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Data Management</div>
           <div class="dm-grid">
             <div class="dm-col">
@@ -14471,14 +14482,14 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   /* ----- Settings: show the Audit History card for Owner / Admin ----- */
   function ensureCard() {
     var c = document.getElementById('mrpAuditCard'), team = document.getElementById('mrpTeamCard');
-    if (!isAdm()) { if (c) c.style.display = 'none'; return; }
+    if (!isAdm()) { if (c) c.style.display = 'none'; var f = document.getElementById('mrpFilesEmail'), d = document.getElementById('mrpDataMgmt'); if (f && d && d.parentNode) d.parentNode.insertBefore(f, d.nextSibling); return; }
     if (!c && team && team.parentNode) {
       c = document.createElement('div'); c.id = 'mrpAuditCard'; c.className = 'p-3 rounded-2xl bg-slate-800/70 border border-slate-700';
       c.innerHTML = '<div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Audit History</div><div class="text-[11px] text-slate-400 mt-0.5 mb-2">Who changed what and when, including edited and deleted notes. Read-only.</div><button type="button" id="audOpenBtn" onclick="mrpAuditOpen()" class="px-3 py-1.5 text-xs font-bold text-white bg-slate-800 border border-slate-600 rounded-xl">Open audit history</button>';
       c.insertAdjacentHTML('beforeend', "<div class=\"mrp-admin-only mt-3 pt-3 border-t border-slate-700\">\n          <div class=\"text-[10px] font-black uppercase tracking-wider text-slate-400\">Address Checker</div>\n          <div class=\"text-[11px] text-slate-400 mt-0.5 mb-2\">Check a file of collected addresses on Google before you import it. Opens in its own page.</div>\n          <a href=\"address-checker.html\" target=\"_blank\" rel=\"noopener\" class=\"inline-block px-3 py-1.5 text-xs font-bold text-white rounded-xl\" style=\"background:#0e7490;border:1px solid #67e8f9\">Open Address Checker</a>\n        </div>");
       team.parentNode.insertBefore(c, team.nextSibling);
     }
-    if (c) c.style.display = '';
+    if (c) { c.style.display = ''; var f = document.getElementById('mrpFilesEmail'); if (f) c.insertBefore(f, c.children[3] || null); }
   }
   var origTeam = window.mrpTeamOpen;
   window.mrpTeamOpen = function () { var r = origTeam && origTeam.apply(this, arguments); try { ensureCard(); } catch (e) {} return r; };
