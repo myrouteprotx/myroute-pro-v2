@@ -664,7 +664,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
   
   <!-- Lucide Icons CDN (pinned) -->
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
-  <script src="mrp-verify.js?v=993a2055"></script>
+  <script src="mrp-verify.js?v=aad0c430"></script>
   <script>
     /* Icons are drawn once per screen refresh instead of once per call (the page used to rescan itself dozens of times per save, which slowed phones down) */
     (function () {
@@ -13930,7 +13930,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     btn.disabled = false; btn.textContent = 'Search';
   };
   window.vtSend = function (i) {
-    var p = vt.results[i]; if (!p) return;
+    var p = vt.results[i]; if (!p) return; vt.src=null; srcBanner(); $('vtFile').value=''; vt.place=p;
     $('vtAddr').value = p.address || ''; vtReset();
     $('vtBiz').innerHTML = '<b style="color:#fff">' + esc(p.name || '') + '</b>' + (p.phone ? ' &middot; ' + esc(p.phone) : '') + (p.type ? ' &middot; ' + esc(V.pretty(p.type)) : '');
     var t = $('vtAddr').closest('.vt-tile'); if (window.innerWidth < 900 && t.scrollIntoView) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -13986,6 +13986,14 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
           + (vt.src && visitById(vt.src) ? '<button type="button" class="vt-btn alt" style="background:#b45309" onclick="vtAsk()">Update saved address...</button>' : '') + '</div><div id="vtAsk"></div></div>';
       }
       box.innerHTML = h;
+      if (j.status==='verified' && d.mode==='validation' && !d.residential && !d.cmra && !d.vacant && !d.poBox && window.mrpVerifiedActions) {
+        var verified=(sug||addr).replace(/,?\s*(USA|United States)$/i,'');
+        var source=vt.src&&visitById(vt.src), place=vt.place;
+        var rec=source||((place&&V.streetKey(place.address)===V.streetKey(addr))?{businessName:place.name,phone:place.phone}:null)||{businessName:''};
+        var actionBox=document.createElement('div');actionBox.className='vt-card';box.append(actionBox);
+        var account=window.__mrpOwner;
+        window.mrpVerifiedActions(actionBox,rec,verified,{lat:d.lat,lng:d.lng},account,function(){return actionBox.isConnected&&[addr,verified].includes($('vtAddr').value.trim());});
+      }
     } catch (e) { box.innerHTML = '<div class="vt-err">' + esc((e && e.message) || 'The check failed.') + '</div>'; chip('nc', 'Not Checked'); }
     btn.disabled = false; btn.textContent = 'Verify Address';
   };
