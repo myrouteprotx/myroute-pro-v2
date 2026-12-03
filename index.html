@@ -13836,6 +13836,13 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
       + '<div class="mm-right" style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0">' + (c ? thread(c) : '<div style="padding:16px;color:#94a3b8">Choose a conversation, or tap New Message.</div>') + '</div></div>');
     var th = document.getElementById('mrpMsgThread'); if (th) th.scrollTop = th.scrollHeight;
   }
+  function msgVisit(no) {
+    try { return visits.find(function(v){return v.fileNo != null && String(v.fileNo).trim() !== '' && Number(v.fileNo) === Number(no);}); } catch(e) { return null; }
+  }
+  function msgVisitCard(no,cid) {
+    var v=msgVisit(no), label=v ? (v.businessName || v.homeownerName || v.clientName || 'Visit file') : 'Visit file';
+    return '<button type="button" onclick="mrpOpenVisitNo('+Number(no)+',\''+esc(cid)+'\')" style="display:flex;align-items:center;gap:10px;width:100%;min-width:min(240px,100%);margin-top:6px;padding:8px 10px;border-radius:9px;background:#0f2438;border:1px solid #52738b;color:#fff;text-align:left;white-space:normal;cursor:pointer"><span aria-hidden="true" style="flex:none;font-size:22px">&#128196;</span><span style="flex:1;min-width:0"><span style="display:block;font-size:13px;font-weight:800">'+esc(label)+'</span><span style="display:block;font-size:11px;color:#cbd5e1">File #'+esc(v ? String(v.fileNo) : String(no))+(v && v.streetAddress ? ' &middot; '+esc(v.streetAddress):'')+'</span><span style="display:block;margin-top:3px;font-size:11px;font-weight:700;color:#a5e5ff">View Visit File &rsaquo;</span></span></button>';
+  }
   function thread(c) {
     var mem = cmembers.filter(function (m) { return m.conv_id === c.id; });
     var mark = openedMark[c.id] || '9999', shownNew = false;
@@ -13844,7 +13851,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
       if (isNew && !shownNew) { shownNew = true; div = '<div style="text-align:center;font-size:11px;font-weight:900;color:#fda4af;margin:6px 0;border-top:1px solid #7f1d1d;padding-top:4px">New messages</div>'; }
       return div + '<div style="display:flex;flex-direction:column;align-items:' + (mine ? 'flex-end' : 'flex-start') + ';margin-bottom:8px"><div style="font-size:10px;color:#94a3b8">' + (mine ? 'You' : esc(nm(x.sender))) + ' &middot; ' + ct(x.created_at) + ' CT' + (mine ? ' &middot; &#10003; Delivered' : '') + '</div>'
         + '<div style="max-width:85%;padding:7px 10px;border-radius:12px;background:' + (mine ? '#0e7490' : (isNew ? '#3b1d4f' : '#1e293b')) + ';color:#fff;white-space:pre-wrap;word-break:break-word;' + (isNew ? 'border:1px solid #f472b6' : '') + '">' + esc(x.body)
-        + (x.visit_no ? '<div style="margin-top:6px"><button type="button" onclick="mrpOpenVisitNo(' + Number(x.visit_no) + ',\'' + c.id + '\')" style="padding:3px 9px;border-radius:8px;background:#042f2e;border:1px solid #5eead4;color:#99f6e4;font-weight:900;font-size:12px">Visit file #' + Number(x.visit_no) + '</button></div>' : '') + '</div></div>';
+        + (x.visit_no ? msgVisitCard(x.visit_no,c.id) : '') + '</div></div>';
     }).join('') || '<div style="color:#94a3b8">No messages yet. Say hello below.</div>';
     var who = c.kind === 'group' ? '<div style="font-size:11px;color:#94a3b8;padding:0 14px 6px">Group: ' + mem.map(function (m) { return esc(nm(m.user_id)); }).join(', ') + ' &middot; <button type="button" onclick="mrpMsgAdd(\'' + c.id + '\')" style="color:#5eead4;font-weight:800;text-decoration:underline">Add person</button></div>' : '<div style="font-size:11px;color:#94a3b8;padding:0 14px 6px">Private conversation. Only you and ' + esc(convTitle(c)) + ' can see it.</div>';
     return '<div style="padding:10px 14px 4px;font-weight:900;color:#fff;display:flex;align-items:center;gap:8px"><button type="button" class="mm-back" onclick="mrpMsgBack()" style="' + BTN + '">&larr; Back</button><span>' + esc(convTitle(c)) + '</span></div>' + who
@@ -13854,7 +13861,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   }
   window.mrpMsgBack = function () { openId = null; render(); };
   function linkRow() {
-    if (linked) return '<span style="padding:3px 9px;border-radius:8px;background:#042f2e;border:1px solid #5eead4;color:#99f6e4;font-weight:900;font-size:12px">Visit file #' + linked + '</span> <button type="button" onclick="mrpMsgUnlink()" style="color:#fda4af;font-size:11px;font-weight:800;text-decoration:underline">remove</button>';
+    if (linked) { var v=msgVisit(linked); return '<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#cbd5e1"><span aria-hidden="true">&#128206;</span><b style="color:#fff">'+esc(v ? (v.businessName || v.homeownerName || v.clientName || 'Visit file') : 'Visit file')+'</b> &middot; #'+esc(v ? String(v.fileNo) : String(linked))+'</span> <button type="button" onclick="mrpMsgUnlink()" aria-label="Remove attached visit" style="color:#fda4af;font-size:13px;font-weight:800;padding:2px 6px">&times;</button>'; }
     return '<button type="button" onclick="mrpMsgLinkOpen()" style="color:#5eead4;font-size:12px;font-weight:800;text-decoration:underline">Related Visit / File Number</button>';
   }
   window.mrpMsgPick = async function (id) {
@@ -13929,13 +13936,13 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   };
   /* Open the complete visit record from a message. It only works for visits this person can already read. */
   window.mrpOpenVisitNo = function (no, cid) {
-    var v = null; try { v = visits.find(function (x) { return Number(x.fileNo) === Number(no); }); } catch (e) {}
+    var v = msgVisit(no);
     if (!v) { var th = document.getElementById('mrpMsgThread'); if (th) th.insertAdjacentHTML('beforeend', '<div style="color:#fcd34d;font-size:12px">You do not have access to visit file #' + no + ', or it is not on this device yet.</div>'); return; }
-    window.mrpMsgClose(); openDetail('visit', v.id);
+    window.mrpMsgClose(); try { detailOrigin = 'home'; } catch(e) {} openDetail('visit', v.id);
     var b = document.getElementById('mrpBackToMsg'); if (b) b.remove();
     b = document.createElement('button'); b.id = 'mrpBackToMsg'; b.type = 'button'; b.textContent = 'Back to conversation';
     b.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:150;padding:10px 16px;border-radius:12px;background:#0e7490;border:1px solid #67e8f9;color:#fff;font-weight:900;font-size:13px;box-shadow:0 4px 18px rgba(0,0,0,.5)';
-    b.onclick = function () { b.remove(); try { closeDetail(true); } catch (e) {} mrpMsgOpen(cid); };
+    b.onclick = function () { try { closeDetail(); if (!document.getElementById('detailPage').classList.contains('hidden')) return; } catch (e) { return; } b.remove(); mrpMsgOpen(cid); };
     document.body.appendChild(b);
   };
   /* Person card from the Team list */
