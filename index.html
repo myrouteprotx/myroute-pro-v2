@@ -14252,6 +14252,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   window.mrpMsgNew = async function (preId) {
     if (window.__mrpViewAs) return;
     if (!loaded) { await load(); if (err) { shell(head('New Message') + '<div style="padding:16px;color:#fcd34d">' + esc(err) + '</div>'); return; } }
+    linked = null;
     var list = people.filter(function (p) { return p.uid !== me; });
     shell(head('New Message')
       + '<div style="padding:14px;overflow-y:auto;flex:1"><div style="font-weight:800;color:#fff;margin-bottom:6px">Choose one or more people</div><div id="mrpNmList" style="max-height:200px;overflow-y:auto;border:1px solid #1e293b;border-radius:10px">'
@@ -14260,6 +14261,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
       + '<label style="display:block;padding:8px 10px;border:1px solid #475569;border-radius:10px;margin-bottom:6px"><input type="radio" name="mrpNmMode" value="separate" checked> <b style="color:#fff">Separate Private Messages</b><div style="color:#94a3b8;font-size:11px;margin-left:20px">Each person gets their own private chat with you. They cannot see each other or each other\'s replies.</div></label>'
       + '<label style="display:block;padding:8px 10px;border:1px solid #475569;border-radius:10px"><input type="radio" name="mrpNmMode" value="group"> <b style="color:#fff">Group Conversation</b><div style="color:#94a3b8;font-size:11px;margin-left:20px">One shared conversation. Everyone chosen sees every message and can reply.</div></label>'
       + '<input id="mrpNmTitle" placeholder="Group name (optional)" style="width:100%;margin-top:8px;padding:8px;border-radius:10px;background:#0f172a;border:1px solid #475569;color:#fff;font-size:13px"></div>'
+      + '<div style="margin-top:12px;font-weight:800;color:#fff">Attach visit file (optional)</div><div id="mrpMsgLinkRow" style="margin-top:6px">' + linkRow() + '</div>'
       + '<textarea id="mrpNmBody" rows="3" maxlength="4000" placeholder="Write your message" style="width:100%;margin-top:12px;padding:8px;border-radius:10px;background:#0f172a;border:1px solid #475569;color:#fff;font-size:13px"></textarea>'
       + (actionAllowed()?'<button type="button" style="'+BTN+';margin-top:8px" onclick="mrpRequiredCompose(null,null,true)">+ Required action items</button>':'')
       + '<div id="mrpNmMsg" style="color:#fda4af;font-size:12px;min-height:16px;margin-top:4px"></div>'
