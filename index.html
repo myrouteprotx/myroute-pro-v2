@@ -3719,12 +3719,13 @@ Add New Stop
         </div>
 
         <div id="mrpFilesEmail" class="mrp-wide p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
-          <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Files and email wording</div>
+          <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Files and email wording</div><input id="mrpSettingsFileSearch" type="search" autocomplete="off" aria-label="Search files and email templates" placeholder="Search files and email wording" oninput="mrpRenderSettingsFiles()" class="text-xs px-3 py-2 bg-slate-900 border border-slate-600 rounded-xl text-white" style="flex:1 1 220px;max-width:360px"></div>
           <div class="text-[11px] text-slate-400 mt-0.5 mb-2">Uploaded files and email templates live under My Files. Bulk email sends to many people at once.</div>
           <div class="grid grid-cols-3 gap-2">
             <button type="button" onclick="closeSettings(); fuVisitId = null; openLibrary('manage')" class="px-3 py-2.5 text-xs font-black text-white bg-fuchsia-600 border border-white/50 rounded-xl">My Files</button>
             <button type="button" id="bulkEmailSettingsBtn" onclick="closeSettings(); bmOpen()" class="px-3 py-2.5 text-xs font-black text-white bg-gradient-to-r from-emerald-500 to-teal-500 border border-white/50 rounded-xl">Bulk email</button>
           </div>
+        <div id="mrpSettingsFilesList" role="region" aria-label="Uploaded files and email templates" tabindex="0" class="mt-3 rounded-xl border border-slate-700 bg-slate-900/70" style="height:220px;overflow-y:auto;overscroll-behavior:contain;padding:8px"></div>
         </div>
 
         <div id="mrpDataMgmt" class="p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
@@ -9373,12 +9374,29 @@ Add New Stop
       if (!dbHandle || !remoteReady) return;
       dbHandle.doc('templates/signature').set(emailSignature).catch(e => console.error('Signature sync failed', e));
     }
+    function mrpRenderSettingsFiles() {
+      const list = document.getElementById('mrpSettingsFilesList');
+      if (!list) return;
+      const q = (document.getElementById('mrpSettingsFileSearch')?.value || '').trim().toLowerCase();
+      list.replaceChildren();
+      function add(title, detail, action) {
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px;border-bottom:1px solid #334155';
+        const label = document.createElement('div'); label.style.cssText = 'flex:1;min-width:0;overflow-wrap:anywhere;color:#e2e8f0;font-size:12px';
+        const name = document.createElement('strong'); name.textContent = title; label.appendChild(name);
+        const sub = document.createElement('div'); sub.textContent = detail; sub.style.color = '#94a3b8'; label.appendChild(sub); row.appendChild(label);
+        const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Open'; button.style.setProperty('min-width','0','important'); button.style.setProperty('height','28px','important'); button.className = 'rounded-lg bg-slate-700 text-white'; button.onclick = action; row.appendChild(button); list.appendChild(row);
+      }
+      fileLib.filter(f => [f.name,f.type].join(' ').toLowerCase().includes(q)).forEach(f => add(f.name || 'File', 'Uploaded file · ' + fmtSize(f.size), () => window.open('/_blob/' + encodeURIComponent(f.id), '_blank', 'noopener')));
+      emailTemplates.filter(t => [t.name,t.subject,t.when,t.body].join(' ').toLowerCase().includes(q)).forEach(t => add(t.name || 'Email template', 'Email template · ' + (t.subject || ''), () => { closeSettings(); openTemplateEditor(t.id); }));
+      if (!list.childElementCount) { const msg = document.createElement('p'); msg.className = 'text-xs text-slate-400 p-2'; msg.textContent = q ? 'No matching files or email templates.' : 'No files or email templates yet.'; list.appendChild(msg); }
+    }
     function saveLibItem(item) {
+      mrpRenderSettingsFiles();
       lsSet(LIB_KEY, JSON.stringify(fileLib));
       if (dbHandle && remoteReady) dbHandle.collection('library').doc(item.id).set(item).catch(e => console.error('Library sync failed', e));
     }
     function removeLibItem(id) {
-      fileLib = fileLib.filter(x => x.id !== id); lsSet(LIB_KEY, JSON.stringify(fileLib));
+      fileLib = fileLib.filter(x => x.id !== id); lsSet(LIB_KEY, JSON.stringify(fileLib)); mrpRenderSettingsFiles();
       if (dbHandle && remoteReady) dbHandle.collection('library').doc(id).delete().catch(e => console.error(e));
     }
     function initLibrarySync(db) {
@@ -9389,6 +9407,7 @@ Add New Stop
           const local = fileLib.filter(x => !list.some(y => y.id === x.id));
           local.forEach(x => saveLibItem(x));
           fileLib = list.concat(local).sort((p, q) => String(q.addedAt || '').localeCompare(String(p.addedAt || '')));
+          mrpRenderSettingsFiles();
           lsSet(LIB_KEY, JSON.stringify(fileLib));
         }, err => console.error('Library listener error', err));
         db.doc('templates/signature').onSnapshot(snap => {
@@ -11957,6 +11976,7 @@ Add New Stop
       document.getElementById('setDoneBtn').classList.toggle('hidden', SETTINGS_EXPLICIT_SAVE);
     }
     function openSettings() {
+      mrpRenderSettingsFiles();
       applySettingsMode();
       try { fillHomeInput(); } catch (e) {}
       if (!(SETTINGS_EXPLICIT_SAVE && window.__setDraft && settingsDirty())) Object.keys(SETTING_FIELDS).forEach(id => {
