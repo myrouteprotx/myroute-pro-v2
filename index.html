@@ -13494,7 +13494,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   function myRole() {
     var el = document.getElementById('mrpMyRole'), r = window.__mrpRole; if (!el) return;
     if (!r || !CAN[r]) { el.style.display = 'none'; return; }
-    el.style.display = ''; el.innerHTML = '<b>Your role: ' + (r === 'owner' ? 'Administrator' : NAMES[r]) + '.</b> ' + CAN[r];
+    el.style.display = 'none'; el.textContent = '';
   }
   window.mrpTeamOpen = function () {
     var c = document.getElementById('mrpTeamCard'); try { myRole(); } catch (e) {} if (!c) return;
