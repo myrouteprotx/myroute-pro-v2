@@ -3992,6 +3992,7 @@ Add New Stop
       <div class="flex flex-wrap items-center gap-3 mb-4 sticky top-0 bg-slate-950/95 backdrop-blur py-2 z-10">
         <button type="button" onclick="closeDetail()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-black text-white bg-slate-800 border border-slate-600 hover:bg-slate-700 active:scale-95 transition"><i data-lucide="arrow-left" class="w-4 h-4"></i><span>Back to list</span></button>
         <span id="detailKind" class="text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg border"></span>
+        <button type="button" id="detailActionItemsBtn" hidden class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-black text-white bg-gradient-to-r from-rose-600 to-orange-600 border border-rose-400 shadow-md active:scale-95 transition"><span aria-hidden="true">✓</span><span id="detailActionItemsLabel">Action Items</span></button>
         <button type="button" id="detailSaveBtn" onclick="detailSaveAll()" class="hidden inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-black text-white bg-gradient-to-r from-emerald-500 to-green-600 shadow-lg shadow-emerald-600/40 active:scale-95 transition"><i data-lucide="save" class="w-4 h-4"></i><span>Save changes</span></button>
         <span id="detailWarn" class="hidden text-xs font-black text-amber-300 bg-amber-950/60 border border-amber-500/60 rounded-xl px-3 py-2 flex items-center gap-2"><span>Unsaved changes.</span><button type="button" onclick="detailSaveAll(true)" class="underline text-emerald-300">Save and close</button><button type="button" onclick="closeDetail(true)" class="underline text-rose-300">Discard</button></span>
         <button type="button" id="detailEditBtn" style="display:none" class="ml-auto inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-black text-white bg-gradient-to-r from-indigo-500 to-pink-600 active:scale-95 transition"><i data-lucide="edit-3" class="w-4 h-4"></i><span>Edit</span></button>
@@ -13999,7 +14000,20 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     panel.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-size:16px">Action Items</b>'+(actionAllowed()?'<button type="button" style="'+BTN2+'" id="mrpReqFromVisit">+ Assign action items</button>':'')+'</div>'+(actionError?'<p style="color:#fda4af">Action items could not be loaded.</p>':!actionReady?'<p>Loading action items…</p>':items.length?actionCards(items):'<p style="color:#94a3b8">No action items for this visit.</p>');
     var b=panel.querySelector('#mrpReqFromVisit');if(b)b.onclick=()=>window.mrpRequiredCompose(path,null,false);
   }
-  window.mrpRequiredVisitPanel=function(kind,id){if(kind==='visit'){actionVisitPanel('visits/'+id);if(window.__mrpUid&&!actionReady)load();}};
+  window.mrpRequiredVisitPanel=function(kind,id){
+    var button=document.getElementById('detailActionItemsBtn'),label=document.getElementById('detailActionItemsLabel');
+    if(button){button.hidden=kind!=='visit'||!window.__mrpUid;button.onclick=null;}
+    if(kind!=='visit')return;
+    var path='visits/'+id;
+    if(button&&!button.hidden){
+      if(label)label.textContent=actionAllowed()?'+ Action Item':'Action Items';
+      button.onclick=function(){
+        if(actionAllowed()){window.mrpRequiredCompose(path,null,false);return;}
+        var panel=document.getElementById('mrpRequiredVisit');if(panel)panel.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      };
+    }
+    actionVisitPanel(path);if(window.__mrpUid&&!actionReady)load();
+  };
   var reqStyle=document.createElement('style');reqStyle.textContent='@keyframes mrpRequiredRed{0%,100%{box-shadow:0 0 0 2px #ef4444,0 0 16px #ef4444}50%{box-shadow:0 0 0 2px #7f1d1d}}.mrpRequiredAlert{outline:2px solid #ef4444!important;animation:mrpRequiredRed 1.2s ease-in-out infinite!important}@media(prefers-reduced-motion:reduce){.mrpRequiredAlert{animation:none!important}}';document.head.appendChild(reqStyle);
 
   function unread(c) { var cm = cmembers.find(function (m) { return m.conv_id === c.id && m.user_id === me; }); var lr = cm ? cm.last_read_at : 0; var ids=new Set(msgs.filter(x=>x.conv_id===c.id&&x.sender!==me&&x.created_at>lr).map(x=>x.id)); pendingActions().filter(a=>a.conv_id===c.id).forEach(a=>ids.add(a.message_id)); return ids.size; }
