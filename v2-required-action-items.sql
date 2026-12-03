@@ -19,7 +19,7 @@ create table public.mrp_action_items (
  completed_initials text,
  outcome text,
  evidence_audit_id bigint references public.mrp_audit(id),
- check ((kind='field' and field_key is not null and field_key in ('businessName','streetAddress','clientName','clientRole','phone','email','visitDate','visitTime','followUpDate','visitStatus','visitResult','currentStatus','preferredContact','notes')) or (kind<>'field' and field_key is null)),
+ check ((kind='field' and field_key is not null and field_key in ('businessName','streetAddress','clientName','clientRole','phone','email','visitDate','followUpDate','visitStatus','visitResult','currentStatus','preferredContact','priority','notes')) or (kind<>'field' and field_key is null)),
  check ((completed_at is null and completed_by is null and outcome is null) or (completed_at is not null and completed_by is not null and length(btrim(outcome))>=3))
 );
 alter table public.mrp_action_items enable row level security;
