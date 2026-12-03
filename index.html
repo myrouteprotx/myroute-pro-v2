@@ -2037,6 +2037,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     .act-card { background:#0f172a; border:1.5px solid #475569; border-radius:14px; padding:12px; margin-top:10px; color:#fff; }
     .act-top { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; } .act-biz { font-weight:900; font-size:16px; color:#fff; word-break:break-word; }
     .act-by { margin-top:4px; font-size:12px; color:#94a3b8; font-weight:700; }
+    .act-by .act-date { display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; }
     .act-ins { margin-top:8px; padding:9px 11px; border-radius:10px; background:#020617; border:1px solid #334155; font-size:14px; font-weight:600; color:#f1f5f9; white-space:pre-wrap; word-break:break-word; }
     .act-btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
     .act-form { margin-top:8px; } .act-form textarea { width:100%; padding:9px; border-radius:10px; background:#020617; border:1px solid #64748b; color:#fff; font:600 14px system-ui; }
@@ -15156,7 +15157,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
       h += act.open.map(function (x) {
         var v = findByPath(x.visit_path), by = who(x.assigned_by), id = v ? v.id : '';
         return '<div class="act-card" data-aid="' + esc(x.id) + '"><div class="act-top"><span class="fn-chip"><span>FILE</span><b>#' + esc(x.file_no || '-') + '</b></span><span class="act-biz">' + esc(x.business || (v ? nameOfRec(v) : 'File')) + '</span></div>'
-          + '<div class="act-by">Assigned by <b>' + esc(by.name) + '</b> <span class="ini ini-c">' + esc(by.ini) + '</span> &middot; ' + esc(ct(x.created_at)) + '</div>'
+          + '<div class="act-by">Assigned by <b>' + esc(by.name) + '</b> &middot; <span class="act-date">' + esc(ct(x.created_at)) + ' <span class="ini ini-c">' + esc(by.ini) + '</span></span></div>'
           + '<div class="act-ins">' + (x.instructions ? esc(x.instructions) : '<i>No written instructions. Open the file and contact ' + esc(by.name) + ' if you have questions.</i>') + '</div>'
           + '<div class="act-btns"><button type="button" class="as-btn big" ' + (id ? 'onclick="mrpActOpenFile(\'' + esc(id) + '\')"' : 'disabled') + '>Open file</button><button type="button" class="as-btn big ok" onclick="mrpActRespond(\'' + esc(x.id) + '\',\'completed\')">Mark completed</button><button type="button" class="as-btn big no" onclick="mrpActRespond(\'' + esc(x.id) + '\',\'cannot_complete\')">I cannot complete this</button></div>'
           + '<div class="act-form" id="actForm' + esc(x.id) + '"></div></div>';
