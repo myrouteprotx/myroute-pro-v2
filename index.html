@@ -432,10 +432,11 @@ body.mrp-modal-open *{animation-play-state:paused !important}
       }
       var m = document.getElementById('mrpMsg'); m.textContent = msg || '';
       function val() { return { e: document.getElementById('mrpEmail').value.trim(), p: document.getElementById('mrpPass').value }; }
+      ["mrpEmail","mrpPass"].forEach(function(id) { document.getElementById(id).onkeydown = function(e) { if(e.key === 'Enter' && !e.isComposing && !e.repeat) { e.preventDefault(); document.getElementById('mrpIn').click(); } }; });
       document.getElementById('mrpIn').onclick = async function () {
         var v = val(); if (!v.e || !v.p) { m.textContent = 'Enter your email and password.'; return; }
         m.style.color = '#cad4e2'; m.textContent = 'Signing in...';
-        var r = await sb.auth.signInWithPassword({ email: v.e, password: v.p });
+        var button = document.getElementById('mrpIn'); if(button.disabled) return; button.disabled = true; var r; try { r = await sb.auth.signInWithPassword({ email: v.e, password: v.p }); } catch(e) { m.textContent = 'Sign-in failed. Try again.'; return; } finally { button.disabled = false; }
         if (r.error) { m.style.color = '#ffb8a2'; m.textContent = r.error.message; return; }
         o.remove(); resolve(r.data.session);
       };
@@ -464,12 +465,13 @@ body.mrp-modal-open *{animation-play-state:paused !important}
       + '<button id="mrpNpGo" type="button" style="width:100%;padding:13px;border-radius:10px;background:#00e6c7;border:2px solid #14ffe0;color:#04210f;font-weight:900;font-size:16px">Save password</button>'
       + '<div id="mrpNpMsg" style="margin-top:12px;font-size:13px;color:#ffb8a2;min-height:18px"></div></div>';
     document.body.appendChild(o);
-    document.getElementById('mrpNpGo').onclick = async function () {
+    ["mrpNp1","mrpNp2"].forEach(function(id) { document.getElementById(id).onkeydown = function(e) { if(e.key === 'Enter' && !e.isComposing && !e.repeat) { e.preventDefault(); document.getElementById('mrpNpGo').click(); } }; });
+      document.getElementById('mrpNpGo').onclick = async function () {
       var a = document.getElementById('mrpNp1').value, b = document.getElementById('mrpNp2').value, m = document.getElementById('mrpNpMsg');
       if (a.length < 8) { m.textContent = 'Use at least 8 characters.'; return; }
       if (a !== b) { m.textContent = 'The two passwords do not match.'; return; }
       m.style.color = '#cad4e2'; m.textContent = 'Saving...';
-      var r = await sb.auth.updateUser({ password: a });
+      var button = document.getElementById('mrpNpGo'); if(button.disabled) return; button.disabled = true; var r; try { r = await sb.auth.updateUser({ password: a }); } catch(e) { m.textContent = 'Password update failed. Try again.'; button.disabled = false; return; } if(r.error) button.disabled = false;
       if (r.error) { m.style.color = '#ffb8a2'; m.textContent = r.error.message; return; }
       localStorage.removeItem(SIGNED_OUT);
       m.style.color = '#83f2e3'; m.textContent = 'Saved. Opening the app...';
