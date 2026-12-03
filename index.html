@@ -13907,12 +13907,21 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     if (!q) { box.innerHTML = '<div class="vt-err">Type a business name or street address first.</div>'; return; }
     btn.disabled = true; btn.textContent = 'Searching...'; box.innerHTML = '<div class="vt-msg">Asking Google...</div>';
     try {
-      var list = await V.search(invoke, q);
+      var explicit = /\b(?:in|near|around)\s+\S/i.test(q) || /\b\d{5}(?:-\d{4})?\b/.test(q) || /,\s*[A-Z]{2}\b/i.test(q) || /^\d+\s/.test(q);
+      var loc = null;
+      if (!explicit && navigator.geolocation) {
+        box.textContent = 'Getting your current location...';
+        loc = await new Promise(function(resolve){navigator.geolocation.getCurrentPosition(function(p){resolve({lat:p.coords.latitude,lng:p.coords.longitude});},function(){resolve(null);},{enableHighAccuracy:true,timeout:8000,maximumAge:30000});});
+      }
+      box.textContent = 'Asking Google...';
+      var list = await V.search(invoke, q, loc);
+      function miles(p){if(!loc||p.lat==null||p.lng==null)return Infinity;var rad=Math.PI/180, a=Math.sin((p.lat-loc.lat)*rad/2)**2+Math.cos(loc.lat*rad)*Math.cos(p.lat*rad)*Math.sin((p.lng-loc.lng)*rad/2)**2;return 3958.76*2*Math.asin(Math.sqrt(Math.min(1,a)));}
+      if(loc)list.sort(function(a,b){return miles(a)-miles(b);});
       vt.results = list;
       if (!list.length) { box.innerHTML = '<div class="vt-msg">Google found nothing for "' + esc(q) + '". Try the business name with the city, or a full street address.</div>'; }
-      else box.innerHTML = list.map(function (p, i) {
+      else box.innerHTML = '<div class="vt-msg">' + (loc ? 'Using current GPS location — closest returned results first' : explicit ? 'Searching requested location' : 'GPS unavailable — add a city or ZIP to narrow results') + '</div>' + list.map(function (p, i) {
         var fl = V.flags(p), open = V.openText(p), okOpen = p.status === 'OPERATIONAL';
-        return '<div class="vt-card"><b class="n">' + esc(p.name || '(no name)') + '</b><div class="vt-sub">' + esc(p.address || 'No address listed') + '</div>'
+        return '<div class="vt-card"><b class="n">' + esc(p.name || '(no name)') + '</b><div class="vt-sub">' + esc(p.address || 'No address listed') + (Number.isFinite(miles(p)) ? ' &middot; ' + miles(p).toFixed(1) + ' mi away' : '') + '</div>'
           + '<div><span class="vt-tag n">' + esc(V.pretty(p.type) || 'business') + '</span><span class="vt-tag ' + (okOpen ? 'ok' : (p.status ? 'bad' : 'n')) + '">' + esc(open) + '</span>'
           + fl.filter(function (f) { return f.k !== 'closed'; }).map(function (f) { return '<span class="vt-tag bad">&#9888; ' + esc(f.t) + '</span>'; }).join('') + '</div>'
           + '<div style="margin-top:6px"><button type="button" class="vt-btn alt" onclick="vtSend(' + i + ')">Send to Address Verification</button></div></div>';
