@@ -13929,16 +13929,15 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   }
 
   var actionItems=[],actionUser=null,actionError='',actionReady=false;
-  var actionFields={businessName:'Business name',streetAddress:'Address',clientName:'Contact name',clientRole:'Contact job title',phone:'Phone',email:'Email',visitDate:'Visit date',visitTime:'Visit time',followUpDate:'Reach-back date',visitStatus:'Outcome status',visitResult:'Result of visit',currentStatus:'Current status',preferredContact:'Preferred contact',notes:'Notes'};
+  var actionFields={businessName:'Business name',streetAddress:'Address',clientName:'Contact name',clientRole:'Contact job title',phone:'Phone',email:'Email',visitDate:'Visit date',followUpDate:'Reach-back date',visitStatus:'Outcome status',visitResult:'Result of visit',currentStatus:'Current status',preferredContact:'Preferred contact',priority:'Priority',notes:'Notes'};
   function actionAllowed(){return !window.__mrpViewAs&&['owner','admin','manager'].includes(window.__mrpRole);}
   function pendingActions(){return actionItems.filter(a=>a.assigned_to===me&&!a.completed_at);}
   async function loadActions(){
     var uid=me;
     if(actionUser!==uid){actionItems=[];actionUser=uid;actionReady=false;}
     try{
-      var q=window.__mrpViewAs?await window.__mrpRpc('mrp_action_preview',{p_member:uid}):await db('mrp_action_items').select('*').order('created_at',{ascending:false});
-      if(q.error)throw q.error;if(me!==uid)return;
-      actionItems=q.data||[];actionReady=true;actionError='';
+      var all=[];for(var offset=0;;offset+=500){var query=window.__mrpViewAs?window.__mrpRpc('mrp_action_preview',{p_member:uid}):db('mrp_action_items').select('*');var q=await query.order('id',{ascending:true}).range(offset,offset+499);if(q.error)throw q.error;if(me!==uid)return;all.push(...(q.data||[]));if((q.data||[]).length<500)break;}
+      actionItems=all.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));actionReady=true;actionError='';
     }catch(e){if(me!==uid)return;actionError=String(e.message||e);}
     var panel=document.getElementById('mrpRequiredVisit');if(panel&&panel.dataset.path)actionVisitPanel(panel.dataset.path);
   }
@@ -14004,7 +14003,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   var reqStyle=document.createElement('style');reqStyle.textContent='@keyframes mrpRequiredRed{0%,100%{box-shadow:0 0 0 2px #ef4444,0 0 16px #ef4444}50%{box-shadow:0 0 0 2px #7f1d1d}}.mrpRequiredAlert{outline:2px solid #ef4444!important;animation:mrpRequiredRed 1.2s ease-in-out infinite!important}@media(prefers-reduced-motion:reduce){.mrpRequiredAlert{animation:none!important}}';document.head.appendChild(reqStyle);
 
   function unread(c) { var cm = cmembers.find(function (m) { return m.conv_id === c.id && m.user_id === me; }); var lr = cm ? cm.last_read_at : 0; var ids=new Set(msgs.filter(x=>x.conv_id===c.id&&x.sender!==me&&x.created_at>lr).map(x=>x.id)); pendingActions().filter(a=>a.conv_id===c.id).forEach(a=>ids.add(a.message_id)); return ids.size; }
-  function totalUnread() { return convs.reduce(function (n, c) { return n + unread(c); }, 0); }
+  function totalUnread() { var ids=new Set(convs.map(c=>c.id));return convs.reduce(function (n,c){return n+unread(c);},0)+new Set(pendingActions().filter(a=>!ids.has(a.conv_id)).map(a=>a.message_id)).size; }
   function badge() {
     var n = totalUnread(), b = document.getElementById('mrpMsgHdrBadge'), btn = document.getElementById('mrpMsgHdrBtn');
     if (btn) { btn.style.display = window.__mrpRole ? 'inline-flex' : 'none'; btn.setAttribute('aria-label', 'Team Messaging' + (n ? ', ' + n + ' unread' : '')); }
