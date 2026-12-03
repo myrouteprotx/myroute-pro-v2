@@ -1767,8 +1767,8 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     /* Visit detail page: compact fields on the left, Production Notes on the right */
     #detailBody .dt-wrap { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr); gap:16px; align-items:start; }
     #detailBody .dt-right { position:static; }
-    #detailBody .dt-grid { grid-template-columns:repeat(auto-fill,minmax(210px,1fr)) !important; }
-    #detailBody .dt-grid > div { padding:8px 10px !important; border-radius:12px !important; }
+    #detailBody .dt-grid { grid-template-columns:repeat(auto-fill,minmax(170px,1fr)) !important; }
+    #detailBody .dt-grid > div { min-width:0; padding:5px 8px !important; border-radius:12px !important; }
     #detailBody .dt-grid > .md\:col-span-2 { grid-column:1 / -1 !important; }
     #detailBody .dt-grid > div:has(img), #detailBody .dt-grid > div:has(textarea) { grid-column:1 / -1; }
     #detailBody .dt-grid > .dt-photorow { padding:0 !important; border-radius:0 !important; }
@@ -6172,9 +6172,10 @@ Add New Stop
       if (kind === 'visit') {
         const v = visits.find(x => x.id === id); if (!v) return;
         title = v.businessName || 'Visit';
-        html = (v.fileNo ? dField('File number', '<span style="font-weight:900;color:#5eead4;font-size:15px">#' + escapeHtml(String(v.fileNo)) + '</span>') : '')
+        html = ''
           + (window.mrpAssignedField ? dField('Assigned To', window.mrpAssignedField(v)) : '')
           + dEdit('Business', kind, id, 'businessName', v.businessName)
+          + dEdit('Address', kind, id, 'streetAddress', v.streetAddress, 'text', null, v.streetAddress ? '<div style="margin-top:8px;font-size:14px">' + addrLinkHtml(v.streetAddress, v.businessName) + '</div>' : '') + '<button type="button" class="vt-link" onclick="vtLoadVisit(\'' + escapeHtml(String(id)) + '\')">Verify Address</button>'
           + dEdit('Contact name', kind, id, 'clientName', v.clientName)
           + dEdit('Job title', kind, id, 'clientRole', v.clientRole)
           + dEdit('Phone', kind, id, 'phone', v.phone, 'tel', null, v.phone ? dCallBtn(v.phone) : '')
@@ -6183,7 +6184,6 @@ Add New Stop
           + dEdit('When to reach back', kind, id, 'followUpDate', v.followUpDate, 'date')
           + dEdit('Outcome status', kind, id, 'visitStatus', v.visitStatus || 'New Lead', 'select', STATUS_OPTIONS.map(x => [x, x]))
           + dEdit('Result of visit', kind, id, 'visitResult', v.visitResult || '', 'select', RESULT_OPTIONS.map(r => [r.value, r.label]))
-          + dEdit('Address', kind, id, 'streetAddress', v.streetAddress, 'text', null, v.streetAddress ? '<div style="margin-top:8px;font-size:14px">' + addrLinkHtml(v.streetAddress, v.businessName) + '</div>' : '') + '<button type="button" class="vt-link" onclick="vtLoadVisit(\'' + escapeHtml(String(id)) + '\')">Verify Address</button>'
           + dEdit('Notes', kind, id, 'notes', v.notes, 'textarea')
           + detailGroupBox(id)
           + dField('Follow-up email', followUpBox(v))
@@ -6213,7 +6213,7 @@ Add New Stop
       document.getElementById('detailKind').textContent = detailName[kind];
       document.getElementById('detailKind').className = 'text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg border ' + detailTone[kind];
       document.getElementById('detailKind').style.display = kind === 'visit' ? 'none' : '';
-      document.getElementById('detailBody').innerHTML = `<div class="flex flex-wrap items-center gap-x-3 gap-y-2 mb-1"><h1 id="detailTitle" class="text-2xl sm:text-3xl font-black text-white break-words">${escapeHtml(title)}</h1>${detailOtherCount(kind, id)}${detailHistoryLink(kind, id)}</div><p class="text-xs text-slate-400 mb-4">Click any box to change it. Changes save as soon as you finish.</p><div class="dt-wrap"><div class="dt-left"><div class="dt-grid grid gap-2 grid-cols-1">${html}</div></div><aside class="dt-right">${detailPhotoBox(kind, id, detailPhotoInner)}</aside></div><div id="dtPN" class="dt-pnwide">${window.prodNotesHtml ? window.prodNotesHtml(kind, id) : ''}</div>`;
+      document.getElementById('detailBody').innerHTML = `<div class="flex flex-wrap items-center gap-x-3 gap-y-2 mb-1"><h1 id="detailTitle" class="text-2xl sm:text-3xl font-black text-white break-words">${escapeHtml(title)}</h1>${kind === 'visit' && visits.find(x => x.id === id)?.fileNo ? '<span class="text-xs font-bold text-teal-300" data-audit-file>File #' + escapeHtml(String(visits.find(x => x.id === id).fileNo)) + '</span>' : ''}${detailOtherCount(kind, id)}${detailHistoryLink(kind, id)}</div><p class="text-xs text-slate-400 mb-4">Click any box to change it. Changes save as soon as you finish.</p><div class="dt-wrap"><div class="dt-left"><div class="dt-grid grid gap-2 grid-cols-1">${html}</div></div><aside class="dt-right">${detailPhotoBox(kind, id, detailPhotoInner)}</aside></div><div id="dtPN" class="dt-pnwide">${window.prodNotesHtml ? window.prodNotesHtml(kind, id) : ''}</div>`;
       detailDirty = new Set();
       try {
         const g = document.querySelector('#detailBody .dt-grid');
@@ -14515,6 +14515,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     var fields = Array.from(new Set((r.changed_fields || []).concat((r.note_events || []).map(function(n){return n.field;}).filter(Boolean))));
     var panel = document.createElement('section'); panel.style.cssText='padding:12px;margin:10px 0;border:1px solid #eab308;border-radius:12px;background:#29230f;color:#fff';
     panel.innerHTML = '<b>Audit review</b> · ' + esc(ct(r.at)) + ' · ' + esc(who(r)) + '<div style="font-size:12px">Recorded changes (current visit may contain later edits)</div>';
+    var cleanup=[];
     fields.forEach(function(f){
       var line=document.createElement('details'); line.style.marginTop='6px';
       line.innerHTML='<summary style="cursor:pointer">' + esc(fld(f)) + ' · <b title="' + esc(who(r)) + '">' + esc(r.actor_initials || '—') + '</b></summary><div>Was: ' + esc(val(f,r.old_value && r.old_value[f])) + '</div><div>Now: ' + esc(val(f,r.new_value && r.new_value[f])) + '</div>';
@@ -14523,9 +14524,9 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
       var target=el && el.closest('.rounded-2xl');
       if(!target){var label=({cardPhotoId:'Business card',propertyPhotoIds:'Building photos',photoId:'Photo',assignedTo:'Assigned To'})[f]; if(label) target=Array.from(body.querySelectorAll('.rounded-2xl')).find(function(x){return x.firstElementChild && x.firstElementChild.textContent.trim()===label;});}
       if(!target && /^(prodNotes|prodPhotos)$/.test(f)) target=document.getElementById('dtPN');
-      if(target){var mark=document.createElement('span');mark.textContent=r.actor_initials || '—';mark.title=who(r)+' · '+ct(r.at);mark.style.cssText='display:inline-block;padding:3px 8px;border-radius:8px;background:#854d0e;color:white;font-weight:bold';target.prepend(mark);mark.onclick=function(){line.open=!line.open;};var comparison=document.createElement('div');comparison.style.cssText='margin-top:10px;padding:8px;border-top:1px solid #64748b;font:12px system-ui;overflow-wrap:anywhere;white-space:pre-wrap';comparison.innerHTML='<div style="color:#fca5a5"><b>Previous value:</b> <s>'+esc(val(f,r.old_value && r.old_value[f]))+'</s></div><div style="color:#86efac;margin-top:5px"><b>Changed to:</b> '+esc(val(f,r.new_value && r.new_value[f]))+'</div><div style="color:#cbd5e1;margin-top:5px">'+esc(who(r)+' · '+ct(r.at))+'</div>';target.appendChild(comparison);target.style.outline='2px solid #eab308';if(target.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) target.animate([{outlineColor:'#eab308'},{outlineColor:'transparent'},{outlineColor:'#eab308'}],{duration:1000,iterations:5});}
+      if(target){var mark=document.createElement('span');mark.textContent=r.actor_initials || '—';mark.title=who(r)+' · '+ct(r.at);mark.style.cssText='display:inline-block;padding:3px 8px;border-radius:8px;background:#854d0e;color:white;font-weight:bold';target.prepend(mark);mark.onclick=function(){line.open=!line.open;};var comparison=document.createElement('div');comparison.style.cssText='margin-top:10px;padding:8px;border-top:1px solid #64748b;font:12px system-ui;overflow-wrap:anywhere;white-space:pre-wrap';comparison.innerHTML='<div style="color:#fca5a5"><b>Previous value:</b> <s>'+esc(val(f,r.old_value && r.old_value[f]))+'</s></div><div style="color:#86efac;margin-top:5px"><b>Changed to:</b> '+esc(val(f,r.new_value && r.new_value[f]))+'</div><div style="color:#cbd5e1;margin-top:5px">'+esc(who(r)+' · '+ct(r.at))+'</div>';target.appendChild(comparison);var priorOutline=target.style.outline;target.style.outline='2px solid #eab308';cleanup.push(function(){mark.remove();comparison.remove();target.style.outline=priorOutline;target.getAnimations().forEach(function(anim){if(anim===pulse)anim.cancel();});});var pulse;if(target.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) pulse=target.animate([{outlineColor:'#eab308'},{outlineColor:'transparent'},{outlineColor:'#eab308'}],{duration:1000,iterations:5});}
     });
-    var back=document.createElement('button');back.type='button';back.textContent='Return to Audit History';back.style.cssText='margin-top:10px;padding:6px 10px;border:1px solid #64748b;border-radius:8px';back.onclick=function(){if(typeof detailDirty !== 'undefined' && detailDirty.size)return;closeDetail();window.mrpAuditOpen();};panel.appendChild(back);body.prepend(panel);
+    var back=document.createElement('button');back.type='button';back.textContent='Return to Audit History';back.style.cssText='margin-top:10px;padding:6px 10px;border:1px solid #64748b;border-radius:8px';back.onclick=function(){if(typeof detailDirty !== 'undefined' && detailDirty.size)return;closeDetail();window.mrpAuditOpen();};panel.appendChild(back);var dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Close audit review ×';dismiss.style.cssText='float:right;padding:5px 9px;border:1px solid #64748b;border-radius:8px';dismiss.onclick=function(){cleanup.forEach(function(fn){fn();});panel.remove();};panel.prepend(dismiss);body.prepend(panel);
   });
   window.mrpAuditF = function (k, v) { F[k] = v; drawLog(); };
   window.mrpAuditMore = async function () { await fetchMore(false); drawLog(); };
