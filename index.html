@@ -13992,7 +13992,46 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
       note.textContent=!uid?'Select an employee to see their assigned visit files.':previous&&!visitSelect.value?'This visit is not assigned to the selected employee. Assign the file first or choose one of their assigned visits.':!eligible.length?'This employee has no assigned visit files. Assign a file before sending action items.':'Only visit files assigned to this employee are listed.';
       send.disabled=!visitSelect.value;
     }
-    toSelect.onchange=filterAssignedVisits;
+    var assignBtn=document.createElement('button');
+    assignBtn.type='button';assignBtn.style.cssText=BTN+';margin:6px 0';assignBtn.textContent='Assign file / grant access';
+    note.after(assignBtn);
+    var assignPanel=document.createElement('div');assignPanel.hidden=true;assignPanel.style.cssText='padding:10px;border:1px solid #64748b;border-radius:8px;margin:6px 0';
+    assignPanel.innerHTML='<label>File to assign<select style="'+aInput+'"></select></label><p role="status" style="color:#fbbf24"></p><button type="button" style="'+BTN2+'">Confirm assignment</button> <button type="button" style="'+BTN+'">Cancel</button>';
+    assignBtn.after(assignPanel);
+    var pick=assignPanel.querySelector('select'),warning=assignPanel.querySelector('p'),confirmAssign=assignPanel.querySelector('button'),cancelAssign=assignPanel.querySelectorAll('button')[1],assigning=false;
+    function selectedFile(){return visits.find(v=>'visits/'+v.id===pick.value);}
+    function updateAssignWarning(){
+      var v=selectedFile();
+      warning.textContent=v?(v.assignedTo?'Reassign from '+nm(v.assignedTo)+' to '+nm(toSelect.value)+'. The previous assignee loses file and conversation access.':'Grant file access to '+nm(toSelect.value)+'.'):'Choose a file.';
+      confirmAssign.disabled=!v||assigning;
+    }
+    function resetAssign(){assignPanel.hidden=true;assignBtn.disabled=!toSelect.value||assigning||!!window.__mrpViewOnly;}
+    assignBtn.onclick=function(){
+      if(!actionAllowed()||window.__mrpViewOnly||!toSelect.value||assigning)return;
+      var candidates=visits.filter(v=>v.fileNo&&String(v.assignedTo||'')!==toSelect.value);
+      pick.innerHTML='<option value="">Choose a file</option>'+candidates.map(v=>'<option value="'+esc('visits/'+v.id)+'">'+esc('#'+v.fileNo+' · '+(v.businessName||v.streetAddress||'Visit')+' · '+(v.assignedTo?nm(v.assignedTo):'Unassigned'))+'</option>').join('');
+      if(candidates.some(v=>'visits/'+v.id===path))pick.value=path;
+      assignPanel.hidden=false;updateAssignWarning();
+    };
+    pick.onchange=updateAssignWarning;
+    cancelAssign.onclick=resetAssign;
+    confirmAssign.onclick=async function(){
+      var v=selectedFile(),uid=toSelect.value,p=pick.value;
+      if(!v||!uid||assigning||!actionAllowed()||window.__mrpViewOnly)return;
+      assigning=true;toSelect.disabled=true;pick.disabled=true;cancelAssign.disabled=true;assignBtn.disabled=true;send.disabled=true;visitSelect.disabled=true;confirmAssign.disabled=true;
+      try{
+        var q=await window.__mrpRpc('mrp_assign_file',{p_path:p,p_to:uid,p_instructions:null});
+        if(q.error)throw q.error;
+        v.assignedTo=uid;
+        path=p;visitSelect.value='';filterAssignedVisits();visitSelect.value=p;
+        note.textContent='File assigned to '+nm(uid)+'. You can now send the required actions.';
+        assignPanel.hidden=true;
+        try{renderTable();}catch(e){}
+      }catch(e){warning.textContent='Assignment failed: '+String(e.message||e);}
+      finally{assigning=false;toSelect.disabled=false;pick.disabled=false;cancelAssign.disabled=false;assignBtn.disabled=!toSelect.value;confirmAssign.disabled=!selectedFile();visitSelect.disabled=!Array.from(visitSelect.options).some(o=>o.value);send.disabled=!visitSelect.value;}
+    };
+    toSelect.onchange=function(){resetAssign();filterAssignedVisits();};
+    resetAssign();
     visitSelect.onchange=function(){send.disabled=!visitSelect.value;if(visitSelect.value)note.textContent='Only visit files assigned to this employee are listed.';};
     filterAssignedVisits();
     var host=m.querySelector('#mrpReqRows');addActionRow(host);m.querySelector('#mrpReqAdd').onclick=()=>{if(host.children.length<20)addActionRow(host);};
