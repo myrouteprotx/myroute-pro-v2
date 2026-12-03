@@ -13981,12 +13981,26 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     var m=actionDialog('Send required action items'),recipients=people.filter(p=>p.uid!==me&&['admin','manager','user'].includes(p.role));
     var cr=cid?cmembers.filter(x=>x.conv_id===cid&&x.user_id!==me).map(x=>x.user_id):[];
     if(!chosen.length&&cr.length===1)chosen=cr;
-    m.innerHTML+='<p style="color:#cbd5e1">Your employee receives a private message and the linked visit file. Required alerts stay open until all actions are completed.</p><label>Assign to<select id="mrpReqTo" style="'+aInput+'"><option value="">Choose employee</option>'+recipients.map(p=>'<option value="'+esc(p.uid)+'"'+(chosen.length===1&&chosen[0]===p.uid?' selected':'')+'>'+esc(nm(p.uid))+'</option>').join('')+'</select></label><label>Visit file<select id="mrpReqVisit" style="'+aInput+'"><option value="">Choose a visit</option>'+visits.filter(v=>v.fileNo).map(v=>'<option value="'+esc('visits/'+v.id)+'"'+(path==='visits/'+v.id?' selected':'')+'>'+esc('#'+v.fileNo+' · '+(v.businessName||v.streetAddress||'Visit'))+'</option>').join('')+'</select></label><label>Message<textarea id="mrpReqBody" rows="3" maxlength="3900" style="'+aInput+'" placeholder="Please complete...">'+esc(body)+'</textarea></label><div id="mrpReqRows"></div><button id="mrpReqAdd" style="'+BTN+'">+ Add another action item</button><div id="mrpReqError" role="alert" style="color:#fda4af;margin:8px 0"></div><button id="mrpReqSubmit" style="'+BTN2+';height:auto;min-height:38px">Send message &amp; required actions</button>';
+    m.innerHTML+='<p style="color:#cbd5e1">Your employee receives a private message and the linked visit file. Required alerts stay open until all actions are completed.</p><label>Assign to<select id="mrpReqTo" style="'+aInput+'"><option value="">Choose employee</option>'+recipients.map(p=>'<option value="'+esc(p.uid)+'"'+(chosen.length===1&&chosen[0]===p.uid?' selected':'')+'>'+esc(nm(p.uid))+'</option>').join('')+'</select></label><label>Visit file<select id="mrpReqVisit" style="'+aInput+'"><option value="">Choose employee first</option></select><span id="mrpReqAccessNote" role="status" style="display:block;font-size:12px;color:#fbbf24;margin:5px 0"></span></label><label>Message<textarea id="mrpReqBody" rows="3" maxlength="3900" style="'+aInput+'" placeholder="Please complete...">'+esc(body)+'</textarea></label><div id="mrpReqRows"></div><button id="mrpReqAdd" style="'+BTN+'">+ Add another action item</button><div id="mrpReqError" role="alert" style="color:#fda4af;margin:8px 0"></div><button id="mrpReqSubmit" style="'+BTN2+';height:auto;min-height:38px">Send message &amp; required actions</button>';
+    var toSelect=m.querySelector('#mrpReqTo'),visitSelect=m.querySelector('#mrpReqVisit'),note=m.querySelector('#mrpReqAccessNote'),send=m.querySelector('#mrpReqSubmit');
+    function filterAssignedVisits(){
+      var uid=toSelect.value,previous=visitSelect.value||path||'';
+      var eligible=uid?visits.filter(v=>v.fileNo&&String(v.assignedTo||'')===uid):[];
+      visitSelect.innerHTML='<option value="">'+(uid?(eligible.length?'Choose an assigned visit':'No assigned visits'):'Choose employee first')+'</option>'+eligible.map(v=>'<option value="'+esc('visits/'+v.id)+'">'+esc('#'+v.fileNo+' · '+(v.businessName||v.streetAddress||'Visit'))+'</option>').join('');
+      visitSelect.disabled=!uid||!eligible.length;
+      if(eligible.some(v=>'visits/'+v.id===previous))visitSelect.value=previous;
+      note.textContent=!uid?'Select an employee to see their assigned visit files.':previous&&!visitSelect.value?'This visit is not assigned to the selected employee. Assign the file first or choose one of their assigned visits.':!eligible.length?'This employee has no assigned visit files. Assign a file before sending action items.':'Only visit files assigned to this employee are listed.';
+      send.disabled=!visitSelect.value;
+    }
+    toSelect.onchange=filterAssignedVisits;
+    visitSelect.onchange=function(){send.disabled=!visitSelect.value;if(visitSelect.value)note.textContent='Only visit files assigned to this employee are listed.';};
+    filterAssignedVisits();
     var host=m.querySelector('#mrpReqRows');addActionRow(host);m.querySelector('#mrpReqAdd').onclick=()=>{if(host.children.length<20)addActionRow(host);};
     m.querySelector('#mrpReqSubmit').onclick=async function(){
       var btn=this,er=m.querySelector('#mrpReqError'),to=m.querySelector('#mrpReqTo').value,p=m.querySelector('#mrpReqVisit').value;
       var items=Array.from(host.querySelectorAll('.mrpReqRow')).map(row=>({kind:row.querySelector('.mrpReqKind').value,field_key:row.querySelector('.mrpReqField').value,instructions:row.querySelector('.mrpReqInstructions').value.trim(),due_on:row.querySelector('.mrpReqDue').value}));
-      if(!to||!p||!items.length||items.some(x=>!x.instructions)){er.textContent='Choose an employee and visit, and enter instructions for every action.';return;}
+      if(!to||!p||!items.length||items.some(x=>!x.instructions)){er.textContent='Choose an employee and assigned visit, and enter instructions for every action.';return;}
+      if(!visits.some(v=>'visits/'+v.id===p&&String(v.assignedTo||'')===to)){er.textContent='This visit is not assigned to the selected employee. Assign the file first.';filterAssignedVisits();return;}
       btn.disabled=true;
       try{var q=await window.__mrpRpc('mrp_action_send',{p_path:p,p_to:to,p_body:m.querySelector('#mrpReqBody').value,p_items:items});if(q.error)throw q.error;actionClose();linked=null;if(draft)draft.value='';await window.mrpMsgOpen(q.data);}
       catch(e){er.textContent=String(e.message||e);btn.disabled=false;}
