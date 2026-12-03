@@ -1788,6 +1788,11 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     #detailBody .mrp-visit-pair > div {border:0!important;background:transparent!important;padding:6px!important;min-width:0;}
     #detailBody .mrp-visit-stack {display:flex;flex-direction:column;gap:8px;}
     #detailBody .mrp-visit-stack > div {min-width:0;}
+    #detailBody .mrp-visit-grid > .mrp-visit-pair {width:100%;max-width:100%;padding:3px 6px!important;gap:4px;align-self:start;}
+    #detailBody .mrp-visit-pair > div {padding:2px 4px!important;}
+    #detailBody .mrp-visit-pair input,#detailBody .mrp-visit-pair select {min-width:0;width:100%;height:30px;padding:2px 5px!important;font-size:12px!important;}
+    @media(min-width:651px){#detailBody .mrp-visit-grid > .mrp-visit-pair {width:50%;} #detailBody .mrp-visit-grid > .mrp-visit-pair:nth-child(2){justify-self:start;} }
+
     #detailBody .dt-wrap.mrp-visit-wrap {grid-template-columns:minmax(0,1fr);}
     #detailBody .mrp-visit-photo-stack #detailDropBox {width:100%;height:auto;overflow:visible;}
     @media(max-width:650px){#detailBody .dt-grid.mrp-visit-grid{grid-template-columns:minmax(0,1fr)!important;}}
