@@ -132,7 +132,7 @@
 function start(){
  const host=document.getElementById('vtPlRes'); if(!host||document.getElementById('bulkVerifyPanel'))return;
  const panel=document.createElement('div');panel.id='bulkVerifyPanel';panel.className='vt-card';
- panel.innerHTML='<b>Bulk Business Verification (v8)</b><div class="vt-sub">Upload JSON, then check businesses before importing. Google requests may incur charges.</div><input type="file" accept=".json,application/json" aria-label="Upload JSON"><button type="button" class="vt-btn alt">Verify All Businesses</button><button type="button" class="vt-btn alt" disabled>Import Verified Businesses</button><div role="status"></div><div></div>';
+ panel.innerHTML='<b>Bulk Business Verification (v9)</b><div class="vt-sub">Upload JSON, then check businesses before importing. Google requests may incur charges.</div><input type="file" accept=".json,application/json" aria-label="Upload JSON"><button type="button" class="vt-btn alt">Verify All Businesses</button><button type="button" class="vt-btn alt" disabled>Import Verified Businesses</button><div role="status"></div><div></div>';
  host.after(panel);
  const input=panel.querySelector('input'),buttons=panel.querySelectorAll('button'),status=panel.querySelector('[role=status]'),results=panel.lastElementChild,V=window.MRPVerify;
  let rows=[],owner=null;
@@ -173,7 +173,7 @@ let activeMenu=null;
  const note=document.createElement('div');note.textContent='Address checks only; green does not prove a business operates at that address. No records will be imported.';
  const run=document.createElement('button');run.type='button';run.className='vt-btn';run.textContent='Verify All Addresses';
  const summary=document.createElement('div');summary.setAttribute('role','status');
- const items=document.createElement('div');box.append(heading,note,run,summary,items);box.style.cssText='padding:8px;margin:6px 0;';run.style.cssText='display:block;margin:6px 0;';items.style.cssText='max-height:420px;overflow-y:auto;';
+ const items=document.createElement('div');const clearAddressBatch=document.createElement('button');clearAddressBatch.type='button';clearAddressBatch.className='vt-btn alt';clearAddressBatch.textContent='Clear Bulk Results';clearAddressBatch.onclick=()=>{if(!batchBusy)clear.click();};box.append(heading,note,run,clearAddressBatch,summary,items);box.style.cssText='padding:8px;margin:6px 0;';run.style.cssText='display:block;margin:6px 0;';items.style.cssText='max-height:420px;overflow-y:auto;';
   const lines=batch.map(x=>{const line=document.createElement('div');line.className='vt-card';line.style.cssText='padding:5px 8px;margin:2px 0;line-height:1.3;';line.textContent=x.businessName+' — '+(x.streetAddress||'No address')+' — Pending';items.append(line);return line;});
  box.scrollIntoView({behavior:'smooth',block:'start'});
  run.onclick=async()=>{
