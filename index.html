@@ -1797,6 +1797,8 @@ body.mrp-modal-open *{animation-play-state:paused !important}
 
     #detailBody .mrp-assignment-heading {display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:16px;font-weight:700;vertical-align:middle;}
     #detailBody .mrp-assignment-heading .as-btn {background:#1677ff;color:white;font-size:13px;padding:5px 9px;}
+    #detailBody .mrp-assignment-heading select.as-btn {width:max-content!important;min-width:min(340px,75vw);max-width:90vw!important;white-space:nowrap;}
+    #detailBody .mrp-assignment-heading select option {white-space:nowrap;}
     #detailBody .mrp-assigned-name {background:none;border:0;color:inherit;font:inherit;cursor:pointer;}
     #detailBody .mrp-assignment-menu {font-size:12px;font-weight:600;position:relative;}
     #detailBody .mrp-assignment-menu summary {cursor:pointer;color:#93c5fd;}
@@ -6026,11 +6028,11 @@ Add New Stop
       return `<button type="button" onclick="${js}" style="display:inline-flex;align-items:center;justify-content:center;padding:8px 16px;border-radius:10px;background:${c[0]};border:2px solid ${c[1]};color:#fff;font-weight:800;font-size:13px;min-width:84px">${label}</button>`;
     }
     function dGo(url) { try { const w = window.open(url, '_blank', 'noopener'); if (!w) window.location.href = url; } catch (e) { window.location.href = url; } }
-    function dCallBtn(phone) {
+    function dCallBtn(phone, hideCopy) {
       const c = D_ACT.call;
       const href = escapeHtml(telHref(phone));
       const raw = escapeHtml(String(phone).replace(/'/g, ''));
-      return `<span style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap"><a href="${href}" onclick="event.stopPropagation()" style="display:inline-flex;align-items:center;justify-content:center;padding:8px 16px;border-radius:10px;background:${c[0]};border:2px solid ${c[1]};color:#fff;font-weight:800;font-size:13px;min-width:84px;text-decoration:none">Call</a><button type="button" onclick="copyPhone('${raw}')" style="padding:8px 12px;border-radius:10px;background:transparent;border:1px solid #64748b;color:#e2e8f0;font-weight:700;font-size:13px">Copy</button></span>`;
+      return `<span style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap"><a href="${href}" onclick="event.stopPropagation()" style="display:inline-flex;align-items:center;justify-content:center;padding:8px 16px;border-radius:10px;background:${c[0]};border:2px solid ${c[1]};color:#fff;font-weight:800;font-size:13px;min-width:84px;text-decoration:none">Call</a>${hideCopy ? '' : `<button type="button" onclick="copyPhone('${raw}')" style="padding:8px 12px;border-radius:10px;background:transparent;border:1px solid #64748b;color:#e2e8f0;font-weight:700;font-size:13px">Copy</button>`}</span>`;
     }
     function copyPhone(num) {
       const done = () => { try { showToast('Number copied: ' + num); } catch (e) {} };
@@ -6161,6 +6163,13 @@ Add New Stop
         if (old && old !== f.photoId) { try { dropAssetLater(old); } catch (e) {} }
       }
     }
+    function mrpFitProfileInput(el) {
+      if (!el || !el.isConnected) return;
+      const cs = getComputedStyle(el), ctx = document.createElement('canvas').getContext('2d');
+      if (!ctx) return;
+      ctx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      el.style.width = Math.ceil(ctx.measureText(el.value || el.placeholder || ' ').width + 5) + 'px';
+    }
     function detailMark(el) {
       detailDirty.add(el);
       document.getElementById('detailSaveBtn').classList.remove('hidden');
@@ -6211,9 +6220,9 @@ Add New Stop
       if (kind === 'visit') {
         const v = visits.find(x => x.id === id); if (!v) return;
         title = v.businessName || 'Visit';
-        const inline = (field,value,label,type,style) => '<span class="rounded-2xl" style="display:inline-block;min-width:0;max-width:100%"><input aria-label="'+label+'" title="Edit '+label+'" placeholder="'+label+'" data-dk="visit" data-did="'+escapeHtml(id)+'" data-df="'+field+'" oninput="detailMark(this)" onchange="detailMark(this)" type="'+(type||'text')+'" value="'+escapeHtml(value||'')+'" style="background:transparent;border:0;border-bottom:1px solid transparent;color:inherit;max-width:100%;padding:2px 0;'+style+'" onfocus="this.style.borderBottomColor=\'#64748b\'" onblur="this.style.borderBottomColor=\'transparent\'"></span>';
-        heading = inline('businessName',v.businessName,'Business name','text','font-size:inherit!important;line-height:1.15!important;font-weight:900!important;width:'+Math.max(8,Math.min(55,title.length*.88+1))+'ch');
-        profile = '<div style="display:flex;flex-direction:column;gap:2px;margin:2px 0 8px;color:#e2e8f0"><div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px">'+inline('clientName',v.clientName,'Contact name','text','font-weight:800;width:'+Math.max(10,(v.clientName||'').length+1)+'ch')+' / '+inline('clientRole',v.clientRole,'Job title','text','width:18ch')+'</div><div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px">'+(v.streetAddress?'<span class="rounded-2xl mrp-profile-address">'+addrLinkHtml(v.streetAddress,v.businessName)+' <button type="button" onclick="this.parentElement.querySelector(\'input\').style.display=\'inline-block\';this.parentElement.querySelector(\'input\').focus();this.style.display=\'none\'" style="color:#94a3b8;font-size:11px">Edit</button>'+inline('streetAddress',v.streetAddress,'Address','text','display:none;width:60ch!important')+'</span>':inline('streetAddress',v.streetAddress,'Address','text','width:45ch!important'))+'<button type="button" class="vt-link" onclick="vtLoadVisit(\''+escapeHtml(String(id))+'\')">Verify Address</button></div><div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px">'+inline('phone',v.phone,'Phone','tel','width:20ch')+(v.phone?dCallBtn(v.phone):'')+'</div><div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px">'+inline('email',v.email,'Email','email','width:'+Math.max(24,(v.email||'').length+4)+'ch!important;max-width:100%!important')+(v.email?dEmailBtn(v.email,id):'')+'</div></div>';
+        const inline = (field,value,label,type,style) => '<span class="rounded-2xl" style="display:inline-block;min-width:0;max-width:100%;vertical-align:middle"><input aria-label="'+label+'" title="Edit '+label+'" placeholder="'+label+'" data-dk="visit" data-did="'+escapeHtml(id)+'" data-df="'+field+'" oninput="detailMark(this);mrpFitProfileInput(this)" onchange="detailMark(this)" type="'+(type||'text')+'" value="'+escapeHtml(value||'')+'" style="background:transparent;border:0;border-bottom:1px solid transparent;color:inherit;max-width:100%;padding:2px 0;'+style+'" onfocus="this.style.borderBottomColor=\'#64748b\'" onblur="this.style.borderBottomColor=\'transparent\'"></span>';
+        heading = inline('businessName',v.businessName,'Business name','text','font-size:inherit!important;line-height:1.15!important;font-weight:900!important;width:auto;field-sizing:content');
+        profile = '<div style="display:flex;flex-direction:column;gap:2px;margin:2px 0 8px;color:#e2e8f0"><div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px">'+inline('clientName',v.clientName,'Contact name','text','font-weight:800;width:auto;field-sizing:content')+' / '+inline('clientRole',v.clientRole,'Job title','text','width:auto;field-sizing:content')+'</div><div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px">'+(v.streetAddress?'<span class="rounded-2xl mrp-profile-address">'+addrLinkHtml(v.streetAddress,v.businessName)+'</span>':inline('streetAddress',v.streetAddress,'Address','text','width:auto;field-sizing:content'))+'</div><div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px">'+inline('phone',v.phone,'Phone','tel','width:auto;field-sizing:content')+(v.phone?dCallBtn(v.phone,true):'')+'</div><div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px">'+inline('email',v.email,'Email','email','width:auto;field-sizing:content;max-width:100%!important')+(v.email?dEmailBtn(v.email,id):'')+'</div></div>';
         html = '<div class="mrp-visit-stack mrp-visit-main"><div class="mrp-visit-controls"><div class="mrp-visit-pair mrp-visit-dates">'+dEdit('Visited on', kind, id, 'visitDate', v.visitDate, 'date') + dEdit('When to reach back', kind, id, 'followUpDate', v.followUpDate, 'date')+'</div><div class="mrp-visit-pair mrp-visit-outcomes">'+dEdit('Outcome status', kind, id, 'visitStatus', v.visitStatus || 'New Lead', 'select', STATUS_OPTIONS.map(x => [x, x])) + dEdit('Result of visit', kind, id, 'visitResult', v.visitResult || '', 'select', RESULT_OPTIONS.map(r => [r.value, r.label]))+'</div></div><div class="mrp-visit-notes">'+dEdit('Notes', kind, id, 'notes', v.notes, 'textarea', null, detailHistoryLink(kind,id))+'</div>'+detailGroupBox(id)+'</div>';
         detailPhotoInner = dPhotoRow(dField('Building photos', dPhotos(visitPhotoIds(v), 'Building')) + dField('Business card', dPhotos([v.cardPhotoId], 'Business card')));
         html += '<div class="mrp-visit-stack mrp-visit-photo-stack">'+detailPhotoBox(kind,id,detailPhotoInner)+dField('Follow-up email',followUpBox(v))+dField('Calls logged',dCalls(v.calls))+'</div>';
@@ -6243,6 +6252,7 @@ Add New Stop
       document.getElementById('detailKind').style.display = kind === 'visit' ? 'none' : '';
       document.getElementById('detailBody').innerHTML = `<div class="flex flex-wrap items-center gap-x-3 gap-y-2 mb-1 ${kind === 'visit' ? 'mrp-profile-heading' : ''}"><h1 id="detailTitle" class="text-2xl sm:text-3xl font-black text-white break-words">${heading || escapeHtml(title)}${window.mrpAssignmentHeader ? window.mrpAssignmentHeaderById(id) : ''}</h1>${kind === 'visit' && visits.find(x => x.id === id)?.fileNo ? '<span class="text-xs font-bold text-teal-300" data-audit-file>File #' + escapeHtml(String(visits.find(x => x.id === id).fileNo)) + '</span>' : ''}${detailOtherCount(kind, id)}</div>${profile}<div class="dt-wrap ${kind === 'visit' ? 'mrp-visit-wrap' : ''}"><div class="dt-left"><div class="dt-grid grid gap-2 grid-cols-1 ${kind === 'visit' ? 'mrp-visit-grid' : ''}">${html}</div></div>${kind === 'visit' ? '' : '<aside class="dt-right">' + detailPhotoBox(kind,id,detailPhotoInner) + '</aside>'}</div><div id="dtPN" class="dt-pnwide">${window.prodNotesHtml ? window.prodNotesHtml(kind, id) : ''}</div>`;
       detailDirty = new Set();
+      if (kind === 'visit') document.querySelectorAll('#detailBody .mrp-profile-heading input, #detailBody .mrp-profile-heading + div input').forEach(mrpFitProfileInput);
       try {
         const g = document.querySelector('#detailBody .dt-grid');
         if (window.__dtRO) { try { window.__dtRO.disconnect(); } catch (e) {} }
@@ -14752,7 +14762,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
       if(!btn.isConnected)return;
       var sel=document.createElement('select'); sel.className='as-btn'; sel.setAttribute('aria-label','Assigned To');
       sel.add(new Option('Select employee',''));
-      people.forEach(function(p){sel.add(new Option(p.text,p.id));});
+      people.forEach(function(p){var person=who(p.id);var label=person && person.role ? person.name+' - '+person.role.charAt(0).toUpperCase()+person.role.slice(1) : p.text;sel.add(new Option(label,p.id));});
       sel.value=v.assignedTo||'';
       btn.replaceWith(sel); sel.focus();
       if(sel.showPicker)try{sel.showPicker();}catch(e){}
