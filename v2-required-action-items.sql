@@ -19,7 +19,7 @@ create table public.mrp_action_items (
  completed_initials text,
  outcome text,
  evidence_audit_id bigint references public.mrp_audit(id),
- check ((kind='field' and field_key in ('businessName','streetAddress','clientName','clientRole','phone','email','visitDate','visitTime','followUpDate','visitStatus','visitResult','currentStatus','preferredContact','notes')) or (kind<>'field' and field_key is null)),
+ check ((kind='field' and field_key is not null and field_key in ('businessName','streetAddress','clientName','clientRole','phone','email','visitDate','visitTime','followUpDate','visitStatus','visitResult','currentStatus','preferredContact','notes')) or (kind<>'field' and field_key is null)),
  check ((completed_at is null and completed_by is null and outcome is null) or (completed_at is not null and completed_by is not null and length(btrim(outcome))>=3))
 );
 alter table public.mrp_action_items enable row level security;
@@ -35,7 +35,7 @@ create function public.mrp_action_send(p_path text,p_to uuid,p_body text,p_items
 returns uuid language plpgsql security definer set search_path='' as $$
 declare me uuid:=auth.uid(); o uuid:=public.mrp_my_owner(); r text:=public.mrp_role(); tr text; d jsonb; f bigint; cid uuid; mid uuid; j jsonb; k text; fld text;
 begin
- if me is null or not public.mrp_in_team() or r not in ('owner','admin','manager') then raise exception 'Not authorized to assign action items'; end if;
+ if me is null or not public.mrp_in_team() or coalesce(r,'') not in ('owner','admin','manager') then raise exception 'Not authorized to assign action items'; end if;
  if p_to is null or p_to=me or not public.mrp_same_team(p_to) then raise exception 'Choose an eligible team member'; end if;
  tr:=public.mrp_role_of(p_to);
  if tr is null or tr not in ('admin','manager','user') then raise exception 'Recipient must have editing access'; end if;
@@ -83,7 +83,7 @@ begin
  ini:=coalesce(public.mrp_actor_initials(me),'');
  update public.mrp_action_items set completed_at=now(),completed_by=me,completed_initials=ini,outcome=btrim(p_outcome),evidence_audit_id=ev where id=a.id;
  insert into public.mrp_messages(conv_id,sender,body,visit_no)
- values(a.conv_id,me,'ACTION ITEM COMPLETED: '||a.instructions||E'\nOutcome: '||btrim(p_outcome),a.file_no);
+ values(a.conv_id,me,left('ACTION ITEM COMPLETED: '||a.instructions||E'\nOutcome: '||btrim(p_outcome),4000),a.file_no);
  insert into public.mrp_audit(actor,actor_role,actor_name,actor_initials,action,table_name,owner,record_key,changed_fields,old_value,new_value)
  values(me,public.mrp_role(),public.mrp_actor_name(me),ini,'complete','mrp_action_items',o,a.visit_path,array['action_item'],jsonb_build_object('id',a.id,'status','open'),jsonb_build_object('id',a.id,'status','completed','outcome',btrim(p_outcome),'evidence_audit_id',ev));
 end $$;
