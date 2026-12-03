@@ -14434,8 +14434,12 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     if (ev.length) det += '<ul style="margin:4px 0 0 16px;padding:0;font:12px system-ui">' + ev.map(noteLine).join('') + '</ul>';
     if (cf.length) det += '<ul style="margin:4px 0 0 16px;padding:0;font:12px system-ui">' + cf.map(function (f) { var o = r.old_value && r.old_value[f], n = r.new_value && r.new_value[f]; return '<li style="margin:2px 0"><b>' + esc(fld(f)) + '</b>' + (r.action === 'insert' ? '' : ' &middot; was: ' + esc(val(f, o))) + (r.action === 'delete' ? '' : ' &middot; now: ' + esc(val(f, n))) + '</li>'; }).join('') + '</ul>';
     if (r.action === 'review') det = '<div style="font:12px system-ui;margin-top:3px">Chose to proceed anyway after a flagged address check.</div>';
+    var idx = rows.indexOf(r), key = /^(visits|fires|waters|pcws)\/(.+)$/.exec(r.record_key || '');
+    var linked = showRecord && key && r.action !== 'delete' && routeAll().some(function(v){return v.id === key[2];});
+    var initials = esc(r.actor_initials || '—'), badge = '<span title="' + esc(who(r) + ' · ' + ct(r.at)) + '" style="display:inline-block;margin-left:6px;padding:2px 6px;border-radius:8px;background:#334155;color:#fff;font-weight:800">' + initials + '</span>';
+    if (det) det = '<details style="margin-top:5px"><summary style="cursor:pointer;color:#cbd5e1">View changes (' + (cf.length + ev.length) + ')</summary>' + det.replace(/<\/li>/g, badge + '</li>') + '</details>';
     return '<div data-audrow style="padding:9px 0;border-bottom:1px solid rgba(147,163,185,.25)"><div style="font:700 12px system-ui;opacity:.85">' + esc(ct(r.at)) + ' &middot; ' + esc(who(r)) + '</div>'
-      + '<div style="font:800 13px system-ui;margin-top:2px">' + esc(ACT[r.action] || r.action) + (showRecord ? ' &middot; ' + esc(nameOfKey(r.record_key)) : '') + '</div>' + det + '</div>';
+      + '<div style="font:800 13px system-ui;margin-top:2px">' + esc(ACT[r.action] || r.action) + (showRecord ? ' &middot; ' + (linked ? '<button type="button" data-audit-index="' + idx + '" style="color:#7dd3fc;text-decoration:underline;background:none;border:0;cursor:pointer;text-align:left">' + esc(nameOfKey(r.record_key)) + '</button>' : esc(nameOfKey(r.record_key))) : '') + '</div>' + det + '</div>';
   }
   async function loadPeople() {
     try { var r = await window.__mrpTable('mrp_profiles').select('user_id,name,initials'); if (!r.error && r.data) r.data.forEach(function (p) { people[p.user_id] = { name: p.name || '', initials: p.initials || '' }; }); } catch (e) {}
@@ -14499,6 +14503,30 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
       + '<div style="overflow:auto;max-height:62vh">' + (vis.length ? vis.slice(0, 200).map(function (r) { return entryHtml(r, true); }).join('') : '<div style="padding:12px 0;opacity:.8">Nothing matches.</div>') + (more ? '<button type="button" onclick="mrpAuditMore()" style="margin:10px 0;padding:8px 14px;border-radius:10px;border:1px solid #475569;background:#1d2a3c;color:#e2e8f0;font:800 12px system-ui;cursor:pointer">Load older entries</button>' : '') + '</div>';
     if (hasQ) { var q = document.getElementById('audQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   }
+  document.addEventListener('click', function(e) {
+    var btn = e.target.closest('[data-audit-index]'); if (!btn || !isAdm()) return;
+    var r = rows[Number(btn.dataset.auditIndex)]; if (!r) return;
+    var m = /^(visits|fires|waters|pcws)\/(.+)$/.exec(r.record_key || ''); if (!m) return;
+    if (typeof detailDirty !== 'undefined' && detailDirty.size) return;
+    var modal = document.getElementById('audModal'); if (modal) modal.remove();
+    closeSettings(); detailOrigin = 'home';
+    openDetail(({visits:'visit',fires:'fire',waters:'water',pcws:'pcw'})[m[1]],m[2]);
+    var body = document.getElementById('detailBody'); if (!body) return;
+    var fields = Array.from(new Set((r.changed_fields || []).concat((r.note_events || []).map(function(n){return n.field;}).filter(Boolean))));
+    var panel = document.createElement('section'); panel.style.cssText='padding:12px;margin:10px 0;border:1px solid #eab308;border-radius:12px;background:#29230f;color:#fff';
+    panel.innerHTML = '<b>Audit review</b> · ' + esc(ct(r.at)) + ' · ' + esc(who(r)) + '<div style="font-size:12px">Recorded changes (current visit may contain later edits)</div>';
+    fields.forEach(function(f){
+      var line=document.createElement('details'); line.style.marginTop='6px';
+      line.innerHTML='<summary style="cursor:pointer">' + esc(fld(f)) + ' · <b title="' + esc(who(r)) + '">' + esc(r.actor_initials || '—') + '</b></summary><div>Was: ' + esc(val(f,r.old_value && r.old_value[f])) + '</div><div>Now: ' + esc(val(f,r.new_value && r.new_value[f])) + '</div>';
+      panel.appendChild(line);
+      var el=Array.from(body.querySelectorAll('[data-df]')).find(function(x){return x.dataset.df===f;});
+      var target=el && el.closest('.rounded-2xl');
+      if(!target){var label=({cardPhotoId:'Business card',propertyPhotoIds:'Building photos',photoId:'Photo',assignedTo:'Assigned To'})[f]; if(label) target=Array.from(body.querySelectorAll('.rounded-2xl')).find(function(x){return x.firstElementChild && x.firstElementChild.textContent.trim()===label;});}
+      if(!target && /^(prodNotes|prodPhotos)$/.test(f)) target=document.getElementById('dtPN');
+      if(target){var mark=document.createElement('span');mark.textContent=r.actor_initials || '—';mark.title=who(r)+' · '+ct(r.at);mark.style.cssText='display:inline-block;padding:3px 8px;border-radius:8px;background:#854d0e;color:white;font-weight:bold';target.prepend(mark);mark.onclick=function(){line.open=!line.open;};target.style.outline='2px solid #eab308';if(target.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) target.animate([{outlineColor:'#eab308'},{outlineColor:'transparent'},{outlineColor:'#eab308'}],{duration:1000,iterations:5});}
+    });
+    var back=document.createElement('button');back.type='button';back.textContent='Return to Audit History';back.style.cssText='margin-top:10px;padding:6px 10px;border:1px solid #64748b;border-radius:8px';back.onclick=function(){if(typeof detailDirty !== 'undefined' && detailDirty.size)return;closeDetail();window.mrpAuditOpen();};panel.appendChild(back);body.prepend(panel);
+  });
   window.mrpAuditF = function (k, v) { F[k] = v; drawLog(); };
   window.mrpAuditMore = async function () { await fetchMore(false); drawLog(); };
 
