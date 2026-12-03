@@ -132,27 +132,17 @@
 function start(){
  const host=document.getElementById('vtPlRes'); if(!host||document.getElementById('bulkVerifyPanel'))return;
  const panel=document.createElement('div');panel.id='bulkVerifyPanel';panel.className='vt-card';
- panel.innerHTML='<b>Bulk Business Verification (v6)</b><div class="vt-sub">Upload JSON, then check businesses before importing. Google requests may incur charges.</div><input type="file" accept=".json,application/json" aria-label="Upload JSON"><button type="button" class="vt-btn alt">Verify All Businesses</button><button type="button" class="vt-btn alt" disabled>Import Verified Businesses</button><div role="status"></div><div></div>';
+ panel.innerHTML='<b>Bulk Business Verification (v7)</b><div class="vt-sub">Upload JSON, then check businesses before importing. Google requests may incur charges.</div><input type="file" accept=".json,application/json" aria-label="Upload JSON"><button type="button" class="vt-btn alt">Verify All Businesses</button><button type="button" class="vt-btn alt" disabled>Import Verified Businesses</button><div role="status"></div><div></div>';
  host.after(panel);
  const input=panel.querySelector('input'),buttons=panel.querySelectorAll('button'),status=panel.querySelector('[role=status]'),results=panel.lastElementChild,V=window.MRPVerify;
  let rows=[],owner=null;
  const sendAll=document.createElement('button');sendAll.type='button';sendAll.className='vt-btn alt';sendAll.textContent='Send All to Address Verification';sendAll.disabled=true;panel.append(sendAll);
  let batchBusy=false;
- sendAll.onclick=()=>{
- if(!allowed()||!rows.length||batchBusy)return;
- const target=document.getElementById('vtRes');if(!target)return;
- let box=document.getElementById('bulkAddressChecklist');if(!box){box=document.createElement('div');box.id='bulkAddressChecklist';box.className='vt-card';target.after(box);}
- box.replaceChildren();const batch=rows.map(r=>({...r.rec})),account=window.__mrpOwner;
- const heading=document.createElement('b');heading.textContent='Bulk Address Verification — '+batch.length+' addresses';
- const note=document.createElement('div');note.textContent='Address checks only; green does not prove a business operates at that address. No records will be imported.';
- const run=document.createElement('button');run.type='button';run.className='vt-btn';run.textContent='Verify All Addresses';
- const summary=document.createElement('div');summary.setAttribute('role','status');
- const items=document.createElement('div');box.append(heading,note,run,summary,items);box.style.cssText='padding:8px;margin:6px 0;';run.style.cssText='display:block;margin:6px 0;';items.style.cssText='max-height:420px;overflow-y:auto;';
- let activeMenu=null;
- const actions=(line,x,address,coords)=>{
+let activeMenu=null;
+ const actions=(line,x,address,coords,account,guard)=>{
  const toggle=document.createElement('button');toggle.type='button';toggle.className='vt-btn alt';toggle.textContent='Verified address — Options';line.append(toggle);
  const menu=document.createElement('div');menu.hidden=true;line.append(menu);
- const valid=()=>allowed()&&account===window.__mrpOwner&&!batchBusy;
+ const valid=()=>allowed()&&account===window.__mrpOwner&&guard();
  const matches=()=>visits.filter(v=>V.norm(v.businessName)===V.norm(x.businessName)||key(v.streetAddress)===key(address));
  const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='vt-btn alt';b.textContent=label;b.onclick=()=>{if(valid())fn();};menu.append(b);};
  const choose=()=>{const q=prompt('Enter existing file number or business name',matches().length===1?String(matches()[0].fileNo||matches()[0].businessName):'');if(!q||!q.trim())return null;const t=q.trim().replace(/^#/,'');const found=visits.filter(v=>String(v.fileNo||'')===t||V.norm(v.businessName)===V.norm(t));if(found.length!==1){alert('No unique match. Enter the exact file number or business name.');return null;}return found[0];};
@@ -164,7 +154,20 @@ function start(){
  };
  line.style.cursor='pointer';line.addEventListener('click',e=>{if(!e.target.closest('button')&&!menu.contains(e.target))toggle.click();});
  };
- const lines=batch.map(x=>{const line=document.createElement('div');line.className='vt-card';line.style.cssText='padding:5px 8px;margin:2px 0;line-height:1.3;';line.textContent=x.businessName+' — '+(x.streetAddress||'No address')+' — Pending';items.append(line);return line;});
+
+ window.mrpVerifiedActions=actions;
+
+ sendAll.onclick=()=>{
+ if(!allowed()||!rows.length||batchBusy)return;
+ const target=document.getElementById('vtRes');if(!target)return;
+ let box=document.getElementById('bulkAddressChecklist');if(!box){box=document.createElement('div');box.id='bulkAddressChecklist';box.className='vt-card';target.after(box);}
+ box.replaceChildren();const batch=rows.map(r=>({...r.rec})),account=window.__mrpOwner;
+ const heading=document.createElement('b');heading.textContent='Bulk Address Verification — '+batch.length+' addresses';
+ const note=document.createElement('div');note.textContent='Address checks only; green does not prove a business operates at that address. No records will be imported.';
+ const run=document.createElement('button');run.type='button';run.className='vt-btn';run.textContent='Verify All Addresses';
+ const summary=document.createElement('div');summary.setAttribute('role','status');
+ const items=document.createElement('div');box.append(heading,note,run,summary,items);box.style.cssText='padding:8px;margin:6px 0;';run.style.cssText='display:block;margin:6px 0;';items.style.cssText='max-height:420px;overflow-y:auto;';
+  const lines=batch.map(x=>{const line=document.createElement('div');line.className='vt-card';line.style.cssText='padding:5px 8px;margin:2px 0;line-height:1.3;';line.textContent=x.businessName+' — '+(x.streetAddress||'No address')+' — Pending';items.append(line);return line;});
  box.scrollIntoView({behavior:'smooth',block:'start'});
  run.onclick=async()=>{
  if(batchBusy||!allowed()||account!==window.__mrpOwner)return;
@@ -183,7 +186,7 @@ function start(){
  else{reason=j.reasons.join('; ')||'Exact delivery address not confirmed';}}
  }catch(e){reason='Check unavailable: '+(e.message||'Try again');}
  const line=lines[i];line.replaceChildren();const label=document.createElement('b');label.style.color={green:'#16803c',yellow:'#b77900',red:'#dc2626'}[level];label.textContent={green:'GREEN — Verified',yellow:'YELLOW — Review',red:'RED — Failed'}[level];const detail=document.createElement('div');detail.textContent=x.businessName+' — '+a+' — '+reason;line.append(label,detail);if(suggestion&&key(suggestion)!==key(a)){const sug=document.createElement('div');sug.textContent='Google suggestion: '+suggestion;line.append(sug);}
- if(level==='green')actions(line,x,(suggestion||a).replace(/,?\s*(USA|United States)$/i,''),coords);counts[level]++;done++;summary.textContent=done+'/'+batch.length+' checked | '+counts.green+' green | '+counts.yellow+' yellow | '+counts.red+' red';
+ if(level==='green')actions(line,x,(suggestion||a).replace(/,?\s*(USA|United States)$/i,''),coords,account,()=>!batchBusy);counts[level]++;done++;summary.textContent=done+'/'+batch.length+' checked | '+counts.green+' green | '+counts.yellow+' yellow | '+counts.red+' red';
  }}finally{batchBusy=false;run.disabled=false;sendAll.disabled=!rows.length;input.disabled=false;buttons[0].disabled=false;}
  };
  };
