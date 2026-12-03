@@ -13839,9 +13839,18 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   function msgVisit(no) {
     try { return visits.find(function(v){return v.fileNo != null && String(v.fileNo).trim() !== '' && Number(v.fileNo) === Number(no);}); } catch(e) { return null; }
   }
+  window.mrpMsgPhotoFallback = function(img) {
+    var ids; try { ids=JSON.parse(img.getAttribute('data-remaining')||'[]'); } catch(e){ids=[];}
+    if(ids.length){var id=ids.shift(), url='/_blob/'+encodeURIComponent(id);img.setAttribute('data-remaining',JSON.stringify(ids));img.parentElement.href=url;img.src=url;return;}
+    img.parentElement.style.display='none';img.parentElement.nextElementSibling.style.display='flex';
+  };
   function msgVisitCard(no,cid) {
     var v=msgVisit(no), label=v ? (v.businessName || v.homeownerName || v.clientName || 'Visit file') : 'Visit file';
-    return '<button type="button" onclick="mrpOpenVisitNo('+Number(no)+',\''+esc(cid)+'\')" style="display:flex;align-items:center;gap:10px;width:100%;min-width:min(240px,100%);margin-top:6px;padding:8px 10px;border-radius:9px;background:#0f2438;border:1px solid #52738b;color:#fff;text-align:left;white-space:normal;cursor:pointer"><span aria-hidden="true" style="flex:none;font-size:22px">&#128196;</span><span style="flex:1;min-width:0"><span style="display:block;font-size:13px;font-weight:800">'+esc(label)+'</span><span style="display:block;font-size:11px;color:#cbd5e1">File #'+esc(v ? String(v.fileNo) : String(no))+(v && v.streetAddress ? ' &middot; '+esc(v.streetAddress):'')+'</span><span style="display:block;margin-top:3px;font-size:11px;font-weight:700;color:#a5e5ff">View Visit File &rsaquo;</span></span></button>';
+    var ids=v ? visitPhotoIds(v).concat([v.cardPhotoId]).filter(Boolean).map(String) : [];
+    ids=ids.filter(function(id,i){return ids.indexOf(id)===i;});
+    var first=ids.shift(), url=first ? '/_blob/'+encodeURIComponent(first) : '';
+    var thumb='<a href="'+esc(url||'#')+'" target="_blank" rel="noopener" title="Enlarge property photo" style="flex:0 0 88px;max-width:30%;display:'+(first?'block':'none')+'"><img src="'+esc(url)+'" alt="Property photo" data-remaining="'+esc(JSON.stringify(ids))+'" onerror="mrpMsgPhotoFallback(this)" style="display:block;width:100%;height:84px;object-fit:contain;background:#071827;border-radius:8px"></a><span aria-hidden="true" style="display:'+(first?'none':'flex')+';flex:0 0 72px;max-width:30%;height:84px;align-items:center;justify-content:center;background:#102d40;border-radius:8px;font-size:30px">&#127970;</span>';
+    return '<div style="display:flex;align-items:center;gap:10px;min-width:min(285px,100%);margin-top:6px;padding:9px;border-radius:10px;background:#061e2e;border:1px solid #269a9e;color:#fff;text-align:left;white-space:normal">'+thumb+'<div style="flex:1;min-width:0;border-left:1px solid #269a9e;padding-left:10px"><div style="font-size:14px;font-weight:900">'+esc(label)+'</div><div style="font-size:11px;color:#cbd5e1;margin-top:2px">File #'+esc(v ? String(v.fileNo) : String(no))+'</div>'+(v && v.streetAddress ? '<div style="font-size:11px;color:#e2e8f0;margin-top:3px">'+esc(v.streetAddress)+'</div>':'')+'<button type="button" onclick="mrpOpenVisitNo('+Number(no)+',\''+esc(cid)+'\')" style="display:inline-flex;align-items:center;gap:5px;margin-top:7px;padding:5px 10px;border:1px solid #5eead4;border-radius:8px;background:#042f2e;color:#99f6e4;font-size:12px;font-weight:800;cursor:pointer">&#128196; View Visit File &rarr;</button></div></div>';
   }
   function thread(c) {
     var mem = cmembers.filter(function (m) { return m.conv_id === c.id; });
