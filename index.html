@@ -49,14 +49,16 @@ body.mrp-modal-open *{animation-play-state:paused !important}
 #mrpAuditCard .mrp-audit-action + .mrp-audit-action{margin-top:6px;padding-top:6px;border-top:1px solid #334155}
 #settingsPanel #mrpAuditCard .mrp-audit-action button,#settingsPanel #mrpAuditCard .mrp-audit-action a{display:inline-flex;align-items:center;justify-content:center;min-width:0!important;height:30px!important;padding:0 10px!important;font-size:11px!important;border-radius:9px;white-space:nowrap}
 #mrpFilesEmail{min-height:0}
+#settingsPanel > .mt-4{display:flex;flex-direction:column}
+#settingsPanel > .mt-4 > #mrpDataMgmt{order:100}
 
 @media (min-width:900px){
-  #settingsPanel > .mt-4 > #mrpHistoryStack,#settingsPanel > .mt-4 > #mrpDataMgmt{align-self:stretch;min-height:0;min-width:0;overflow:auto;contain:size;grid-column:2}
+  #settingsPanel > .mt-4 > #mrpHistoryStack{align-self:stretch;min-height:0;min-width:0;overflow:auto;contain:size;grid-column:2}
+  #settingsPanel > .mt-4 > #mrpDataMgmt{grid-column:1 / -1;order:100;min-width:0}
   #mrpHistoryStack > #mrpAuditCard{flex:0 0 auto}
   #mrpHistoryStack > #mrpFilesEmail{flex:1 1 auto;min-height:0;overflow:auto}
   #settingsPanel > .mt-4 > #mrpTeamCard,#settingsPanel > .mt-4 > #acctPrefs{grid-column:1}
-  #settingsPanel > .mt-4:not(:has(> #mrpHistoryStack:not([style*="display: none"]))) > #mrpDataMgmt{contain:none}
-  #settingsPanel #mrpDataMgmt .dm-grid{grid-template-columns:minmax(0,1fr)}
+  #settingsPanel #mrpDataMgmt .dm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   #settingsPanel #mrpDataMgmt .dm-sec{padding:8px}
 }
 #mrpTeamCard .team-f select,#mrpTeamList select{min-width:132px;height:36px;padding:0 28px 0 10px!important;line-height:34px;text-align:left;text-overflow:clip;white-space:nowrap}
@@ -3731,7 +3733,7 @@ Add New Stop
           </div>
         </div>
 
-        <div id="mrpDataMgmt" class="p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
+        <div id="mrpDataMgmt" class="mrp-wide p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
           <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Data Management</div>
           <div class="dm-grid">
             <div class="dm-col">
