@@ -41,6 +41,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
   #settingsPanel > .mt-4 > .mrp-wide{grid-column:1 / -1}
 }
 #settingsPanel > .mt-4{display:flex;flex-direction:column}
+@media (min-width:900px){.mrp-view-as #settingsPanel > .mt-4{grid-template-rows:none!important;grid-auto-rows:auto;align-items:start}.mrp-view-as #settingsPanel > .mt-4 > :is(#mrpTeamCard,#mrpAuditCard,#acctPrefs,#mrpDataMgmt){grid-area:auto!important;min-width:0;overflow:visible!important}.mrp-view-as #settingsPanel > .mt-4 > #mrpTeamCard{grid-column:1 / -1!important}}
 #settingsPanel > .mt-4 > #mrpFilesEmail{order:100;min-height:260px}
 #settingsPanel #mrpAuditCard:not([style*="display: none"]){display:flex;flex-direction:column;gap:8px}
 #mrpAuditCard .mrp-audit-action{flex:1;align-content:start;align-items:center;padding:8px;border:1px solid #475569;border-radius:10px;background:rgba(2,6,23,.25)}
@@ -661,6 +662,12 @@ body.mrp-modal-open *{animation-play-state:paused !important}
         return null;
       }
       employee = context.data;
+      // Read the selected employee's directory identity without changing the authenticated actor.
+      try {
+        var directory = await sb.rpc('mrp_team_roster');
+        var person = !directory.error && Array.isArray(directory.data) && directory.data.find(function (m) { return m.member === employee.member; });
+        if (person) { employee.settingsName = person.name || employee.label; employee.settingsEmail = person.email || ''; }
+      } catch (e) {}
       ownerTools = viewRequest.edit === true;
       role = ownerTools ? 'owner' : employee.role;
       window.__mrpViewAs = employee;
@@ -1455,7 +1462,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
 
     /* Desktop: Current Week and Urgent Reach-Back Radar sit side by side (they stack on smaller screens) */
     @media screen and (min-width: 1100px) {
-      #routeTrackerView { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); column-gap: 1.5rem; row-gap: 1.5rem; grid-auto-flow: row dense; align-items: stretch; }
+      #routeTrackerView { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.5rem; row-gap: 1.5rem; grid-auto-flow: row dense; align-items: stretch; }
       #routeTrackerView > * { grid-column: 1 / -1; margin-top: 0 !important; }
       #routeTrackerView > #weekBanner { grid-column: 1; }
       #routeTrackerView > #radarSection { grid-column: 2; }
@@ -12130,8 +12137,20 @@ Add New Stop
 
     /* TRIAL: set to false to go back to the old behaviour (changes save as you type, Done button, click outside closes) */
     const SETTINGS_EXPLICIT_SAVE = true;
+    function previewIdentityField(id) {
+      return !!window.__mrpViewAs && (id === 'setRepName' || id === 'setManagerEmail');
+    }
+    function showPreviewSettingsIdentity() {
+      const p = window.__mrpViewAs;
+      if (!p) return;
+      const name = document.getElementById('setRepName'), email = document.getElementById('setManagerEmail');
+      name.value = p.settingsName || p.label || '';
+      email.value = p.settingsEmail || p.email || '';
+      name.readOnly = email.readOnly = true;
+      email.placeholder = 'Employee email unavailable';
+    }
     function settingsDirty() {
-      return Object.keys(SETTING_FIELDS).some(id => document.getElementById(id).value !== document.getElementById(SETTING_FIELDS[id]).value);
+      return Object.keys(SETTING_FIELDS).filter(id => !previewIdentityField(id)).some(id => document.getElementById(id).value !== document.getElementById(SETTING_FIELDS[id]).value);
     }
     function settingsFlag() {
       const d = SETTINGS_EXPLICIT_SAVE && settingsDirty();
@@ -12140,6 +12159,7 @@ Add New Stop
     }
     function saveSettingsChanges() {
       Object.keys(SETTING_FIELDS).forEach(id => {
+        if (previewIdentityField(id)) return;
         const target = document.getElementById(SETTING_FIELDS[id]), v = document.getElementById(id).value;
         if (target.value !== v) { target.value = v; target.dispatchEvent(new Event('input', { bubbles: true })); }
       });
@@ -12149,6 +12169,7 @@ Add New Stop
     }
     function discardSettingsChanges() {
       Object.keys(SETTING_FIELDS).forEach(id => { document.getElementById(id).value = document.getElementById(SETTING_FIELDS[id]).value; });
+      showPreviewSettingsIdentity();
       window.__setDraft = false; settingsFlag();
     }
     function setUnsavedChoice(c) {
@@ -12171,6 +12192,7 @@ Add New Stop
       if (!(SETTINGS_EXPLICIT_SAVE && window.__setDraft && settingsDirty())) Object.keys(SETTING_FIELDS).forEach(id => {
         document.getElementById(id).value = document.getElementById(SETTING_FIELDS[id]).value;
       });
+      showPreviewSettingsIdentity();
       const synced = document.getElementById('syncText').textContent === 'Synced';
       document.getElementById('settingsSyncStatus').textContent = synced
         ? 'Synced with your other devices'
