@@ -41,9 +41,13 @@ body.mrp-modal-open *{animation-play-state:paused !important}
   #settingsPanel > .mt-4 > .mrp-wide{grid-column:1 / -1}
 }
 #settingsPanel > .mt-4{display:flex;flex-direction:column}
-#settingsPanel > .mt-4 > #mrpFilesEmail{order:100}
+#settingsPanel > .mt-4 > #mrpFilesEmail{order:100;min-height:260px}
+#settingsPanel #mrpAuditCard:not([style*="display: none"]){display:flex;flex-direction:column;gap:8px}
+#mrpAuditCard .mrp-audit-action{flex:1;align-content:start;align-items:center;padding:8px;border:1px solid #475569;border-radius:10px;background:rgba(2,6,23,.25)}
+#mrpAuditCard .mrp-audit-action + .mrp-audit-action{margin-top:0!important;padding-top:8px!important}
+
 @media (min-width:900px){
-  #settingsPanel > .mt-4:has(> #mrpAuditCard:not([style*="display: none"])):has(> #mrpTeamCard:not([style*="display: none"])) {grid-template-rows:auto minmax(0,1fr) minmax(0,1fr) auto}
+  #settingsPanel > .mt-4:has(> #mrpAuditCard:not([style*="display: none"])):has(> #mrpTeamCard:not([style*="display: none"])) {grid-template-rows:auto repeat(2,clamp(180px,25vh,240px)) auto}
   #settingsPanel > .mt-4:has(> #mrpAuditCard:not([style*="display: none"])):has(> #mrpTeamCard:not([style*="display: none"])) > :is(#mrpTeamCard,#mrpAuditCard,#acctPrefs,#mrpDataMgmt){align-self:stretch;min-width:0;min-height:0;overflow:auto}
   #settingsPanel > .mt-4:has(> #mrpAuditCard:not([style*="display: none"])):has(> #mrpTeamCard:not([style*="display: none"])) > #mrpTeamCard{grid-area:2 / 1}
   #settingsPanel > .mt-4:has(> #mrpAuditCard:not([style*="display: none"])):has(> #mrpTeamCard:not([style*="display: none"])) > #mrpAuditCard{grid-area:2 / 2}
