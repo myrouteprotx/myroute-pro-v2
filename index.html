@@ -1800,6 +1800,9 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     #detailBody .mrp-assignment-heading select.as-btn {width:max-content!important;min-width:min(340px,75vw);max-width:90vw!important;white-space:nowrap;}
     #detailBody .mrp-assignment-heading select option {white-space:nowrap;}
     #detailBody .mrp-assigned-name {background:none;border:0;color:inherit;font:inherit;cursor:pointer;}
+    #detailBody .mrp-profile-heading h1 .mrp-assignment-heading {font:inherit;line-height:inherit;gap:8px;}
+    #detailBody .mrp-profile-heading h1 .mrp-assigned-name {font:inherit;line-height:inherit;padding:0;text-align:left;}
+    #detailBody .mrp-profile-heading h1 .mrp-assignment-heading .as-btn {font-size:13px;font-weight:800;line-height:normal;}
     #detailBody .mrp-assignment-menu {font-size:12px;font-weight:600;position:relative;}
     #detailBody .mrp-assignment-menu summary {cursor:pointer;color:#93c5fd;}
     #detailBody .mrp-assignment-menu[open] .as-detail {position:absolute;top:100%;left:0;z-index:20;min-width:280px;padding:12px;background:#0f172a;border:1px solid #475569;border-radius:10px;}
@@ -14748,7 +14751,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   window.mrpAssignmentHeader = function(v) {
     if (!v) return '';
     var a = v.assignedTo ? who(v.assignedTo) : null;
-    var label = a ? a.name + (a.role ? ' - ' + a.role.charAt(0).toUpperCase()+a.role.slice(1) : '') : 'Assigned To';
+    var label = a ? a.name + (a.role ? ' / ' + a.role.charAt(0).toUpperCase()+a.role.slice(1) : '') : 'Assigned To';
     return '<span class="mrp-assignment-heading" data-assignment-header><span> / </span>'+(canAssign()?'<button type="button" class="'+(a?'mrp-assigned-name':'as-btn')+'" data-assignment-id="'+esc(v.id)+'" onclick="mrpQuickAssign(this)">'+esc(label)+'</button>':'<span>'+esc(a?label:'Unassigned')+'</span>')+'</span>';
   };
   window.mrpAssignmentHeaderById = function(id){return window.mrpAssignmentHeader(recs().find(function(v){return v.id===id;}));};
