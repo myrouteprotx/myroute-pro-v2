@@ -1836,8 +1836,8 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     #detailBody .dt-pnwide .pn-box { min-height:inherit; box-sizing:border-box; }
     #detailBody .dt-pnwide .pn-ta { min-height:150px; font-size:14px; }
     #detailBody .dt-pnwide .pn-list { max-height:none; }
-    #detailBody .dt-pnwide .pf-grid { grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); }
-    #detailBody .dt-pnwide .pf-card img { height:150px; }
+    #detailBody .dt-pnwide .pf-grid { grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
+    #detailBody .dt-pnwide .pf-card img { height:115px; }
     @media (min-width: 1100px) {
       #detailBody .dt-pnwide .pn-box { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:24px; align-content:start; }
       #detailBody .dt-pnwide .pn-box > .pn-title { grid-column:1; }
@@ -6067,7 +6067,7 @@ Add New Stop
       const single = kind !== 'visit';
       const btn = 'inline-flex items-center gap-1.5 text-sm font-black px-3.5 py-2 rounded-xl border transition';
       return `<div id="detailDropBox" ondragover="event.preventDefault();this.style.boxShadow='0 0 0 3px #1dcff3'" ondragleave="this.style.boxShadow=''" ondrop="detailDrop(event)" class="md:col-span-2 xl:col-span-3 rounded-2xl border border-cyan-500/50 bg-cyan-950/20 p-4">
-        <div class="text-[11px] font-black uppercase tracking-wider text-cyan-300 mb-2">${single ? 'Add or replace photo' : 'Add photos'} <span class="normal-case text-slate-400 font-semibold">· or drag or paste pictures here</span></div>
+        <div class="text-[11px] font-black uppercase tracking-wider text-cyan-300 mb-2">${single ? 'Add or replace photo' : 'Initial Photos'} <span class="normal-case text-slate-400 font-semibold">· or drag or paste pictures here</span></div>
         <div class="flex flex-wrap gap-2">
           <button type="button" id="detailPhotoTake" onclick="document.getElementById('detailCam').click()" class="${btn} border-cyan-400 bg-cyan-600/30 text-cyan-100"><i data-lucide="camera" class="w-4 h-4"></i><span>Take photo</span></button>
           <button type="button" id="detailPhotoPick" onclick="document.getElementById('detailLib').click()" class="${btn} border-slate-500 bg-slate-800 text-slate-100"><i data-lucide="image-plus" class="w-4 h-4"></i><span>Choose from library</span></button>
@@ -14748,7 +14748,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   window.mrpAssignmentHeader = function(v) {
     if (!v) return '';
     var a = v.assignedTo ? who(v.assignedTo) : null;
-    var label = a ? a.name + (a.role ? ' - ' + a.role : '') : 'Assigned To';
+    var label = a ? a.name + (a.role ? ' - ' + a.role.charAt(0).toUpperCase()+a.role.slice(1) : '') : 'Assigned To';
     return '<span class="mrp-assignment-heading" data-assignment-header><span> / </span>'+(canAssign()?'<button type="button" class="'+(a?'mrp-assigned-name':'as-btn')+'" data-assignment-id="'+esc(v.id)+'" onclick="mrpQuickAssign(this)">'+esc(label)+'</button>':'<span>'+esc(a?label:'Unassigned')+'</span>')+'</span>';
   };
   window.mrpAssignmentHeaderById = function(id){return window.mrpAssignmentHeader(recs().find(function(v){return v.id===id;}));};
@@ -14764,10 +14764,14 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
       sel.add(new Option('Select employee',''));
       people.forEach(function(p){var person=who(p.id);var label=person && person.role ? person.name+' - '+person.role.charAt(0).toUpperCase()+person.role.slice(1) : p.text;sel.add(new Option(label,p.id));});
       sel.value=v.assignedTo||'';
-      btn.replaceWith(sel); sel.focus();
-      if(sel.showPicker)try{sel.showPicker();}catch(e){}
+      var saving=false;
+      var close=function(){var host=sel.closest('[data-assignment-header]');if(host)host.outerHTML=window.mrpAssignmentHeader(v);};
+      sel.onblur=function(){if(!saving)close();};
+      sel.onkeydown=function(e){if(e.key==='Escape'&&!saving){e.preventDefault();close();}};
       sel.onchange=async function(){
-        var to=sel.value;if(!to||!canAssign())return;
+        var to=sel.value;if(!to||!canAssign()){close();return;}
+        if(to===v.assignedTo){close();return;}
+        saving=true;
         sel.disabled=true;
         try {
           var r=await rpc('mrp_assign_file',{p_path:pathOf(v),p_to:to,p_instructions:null});
@@ -14777,8 +14781,10 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
           if(host)host.outerHTML=window.mrpAssignmentHeader(v);
           toast('Assigned to '+who(to).name);
           try{renderTable();}catch(e){} try{refreshTeamPanel();}catch(e){} loadAct();
-        }catch(e){toast('Assignment failed: '+e.message);sel.disabled=false;}
+        }catch(e){toast('Assignment failed: '+e.message);saving=false;sel.disabled=false;sel.focus();}
       };
+      btn.replaceWith(sel); sel.focus();
+      if(sel.showPicker)try{sel.showPicker();}catch(e){}
     }catch(e){toast('Could not load employees.');}finally{btn.disabled=false;}
   };
   window.mrpAssignedField = function (v) {
