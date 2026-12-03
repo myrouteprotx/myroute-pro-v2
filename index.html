@@ -40,26 +40,16 @@ body.mrp-modal-open *{animation-play-state:paused !important}
   #settingsPanel > .mt-4 > *{margin-top:0!important}
   #settingsPanel > .mt-4 > .mrp-wide{grid-column:1 / -1}
 }
-#mrpHistoryStack{display:flex;flex-direction:column;gap:12px;min-width:0}
-#mrpHistoryStack > #mrpAuditCard,#mrpHistoryStack > #mrpFilesEmail{border:1px solid #64748b;border-left:5px solid #8b5cf6;background:linear-gradient(135deg,#20203e,#0d1428 70%);min-width:0}
-#mrpHistoryStack > #mrpFilesEmail{border-left-color:#ec4899}
-#settingsPanel #mrpHistoryStack button{min-width:0;white-space:normal}
-#settingsPanel #mrpAuditCard{padding:8px 10px!important}
-#mrpAuditCard .mrp-audit-action{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-#mrpAuditCard .mrp-audit-action + .mrp-audit-action{margin-top:6px;padding-top:6px;border-top:1px solid #334155}
-#settingsPanel #mrpAuditCard .mrp-audit-action button,#settingsPanel #mrpAuditCard .mrp-audit-action a{display:inline-flex;align-items:center;justify-content:center;min-width:0!important;height:30px!important;padding:0 10px!important;font-size:11px!important;border-radius:9px;white-space:nowrap}
-#mrpFilesEmail{min-height:0}
 #settingsPanel > .mt-4{display:flex;flex-direction:column}
-#settingsPanel > .mt-4 > #mrpDataMgmt{order:100}
-
+#settingsPanel > .mt-4 > #mrpFilesEmail{order:100}
 @media (min-width:900px){
-  #settingsPanel > .mt-4 > #mrpHistoryStack{align-self:stretch;min-height:0;min-width:0;overflow:auto;contain:size;grid-column:2}
-  #settingsPanel > .mt-4 > #mrpDataMgmt{grid-column:1 / -1;order:100;min-width:0}
-  #mrpHistoryStack > #mrpAuditCard{flex:0 0 auto}
-  #mrpHistoryStack > #mrpFilesEmail{flex:1 1 auto;min-height:0;overflow:auto}
-  #settingsPanel > .mt-4 > #mrpTeamCard,#settingsPanel > .mt-4 > #acctPrefs{grid-column:1}
-  #settingsPanel #mrpDataMgmt .dm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #settingsPanel #mrpDataMgmt .dm-sec{padding:8px}
+  #settingsPanel > .mt-4:has(> #mrpAuditCard:not([style*="display: none"])):has(> #mrpTeamCard:not([style*="display: none"])) {grid-template-rows:auto minmax(0,1fr) minmax(0,1fr) auto}
+  #settingsPanel > .mt-4:has(> #mrpAuditCard:not([style*="display: none"])):has(> #mrpTeamCard:not([style*="display: none"])) > :is(#mrpTeamCard,#mrpAuditCard,#acctPrefs,#mrpDataMgmt){align-self:stretch;min-width:0;min-height:0;overflow:auto}
+  #settingsPanel > .mt-4:has(> #mrpAuditCard:not([style*="display: none"])):has(> #mrpTeamCard:not([style*="display: none"])) > #mrpTeamCard{grid-area:2 / 1}
+  #settingsPanel > .mt-4:has(> #mrpAuditCard:not([style*="display: none"])):has(> #mrpTeamCard:not([style*="display: none"])) > #mrpAuditCard{grid-area:2 / 2}
+  #settingsPanel > .mt-4:has(> #mrpAuditCard:not([style*="display: none"])):has(> #mrpTeamCard:not([style*="display: none"])) > #acctPrefs{grid-area:3 / 1}
+  #settingsPanel > .mt-4:has(> #mrpAuditCard:not([style*="display: none"])):has(> #mrpTeamCard:not([style*="display: none"])) > #mrpDataMgmt{grid-area:3 / 2}
+  #settingsPanel #mrpDataMgmt .dm-grid{grid-template-columns:minmax(0,1fr)}
 }
 #mrpTeamCard .team-f select,#mrpTeamList select{min-width:132px;height:36px;padding:0 28px 0 10px!important;line-height:34px;text-align:left;text-overflow:clip;white-space:nowrap}
 #mrpTeamList .tm-row{padding:8px 10px;border-bottom:1px solid rgba(51,65,85,.7);display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;align-items:center}
@@ -3724,7 +3714,7 @@ Add New Stop
           <div id="settingsSyncStatus" class="text-xs text-slate-200 font-semibold mt-1">This device only</div>
         </div>
 
-        <div id="mrpFilesEmail" class="p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
+        <div id="mrpFilesEmail" class="mrp-wide p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
           <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Files and email wording</div>
           <div class="text-[11px] text-slate-400 mt-0.5 mb-2">Uploaded files and email templates live under My Files. Bulk email sends to many people at once.</div>
           <div class="grid grid-cols-3 gap-2">
@@ -3733,7 +3723,7 @@ Add New Stop
           </div>
         </div>
 
-        <div id="mrpDataMgmt" class="mrp-wide p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
+        <div id="mrpDataMgmt" class="p-3 rounded-2xl bg-slate-800/70 border border-slate-700">
           <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Data Management</div>
           <div class="dm-grid">
             <div class="dm-col">
@@ -14491,14 +14481,14 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   /* ----- Settings: show the Audit History card for Owner / Admin ----- */
   function ensureCard() {
     var c = document.getElementById('mrpAuditCard'), team = document.getElementById('mrpTeamCard');
-    if (!isAdm()) { if (c) c.style.display = 'none'; var f = document.getElementById('mrpFilesEmail'), d = document.getElementById('mrpDataMgmt'), stack = document.getElementById('mrpHistoryStack'); if (f && d && d.parentNode) d.parentNode.insertBefore(f, d.nextSibling); if (stack) stack.style.display = 'none'; return; }
+    if (!isAdm()) { if (c) c.style.display = 'none'; return; }
     if (!c && team && team.parentNode) {
       c = document.createElement('div'); c.id = 'mrpAuditCard'; c.className = 'p-3 rounded-2xl bg-slate-800/70 border border-slate-700';
       c.innerHTML = '<div class="mrp-audit-action"><div class="text-xs font-black text-slate-200">Audit History</div><button type="button" id="audOpenBtn" onclick="mrpAuditOpen()" class="text-xs font-bold text-white bg-slate-800 border border-slate-600 rounded-xl">Open audit history</button></div>';
       c.insertAdjacentHTML('beforeend', '<div class="mrp-audit-action mrp-admin-only"><div class="text-xs font-black text-slate-200">Address Checker</div><a href="address-checker.html" target="_blank" rel="noopener" onclick="window.open(this.href, \'_blank\', \'popup,width=1100,height=800,noopener\'); return false;" class="text-xs font-bold text-white rounded-xl" style="background:#0e7490;border:1px solid #67e8f9">Open Address Checker</a></div>');
       team.parentNode.insertBefore(c, team.nextSibling);
     }
-    if (c && team) { c.style.display = ''; var f = document.getElementById('mrpFilesEmail'), stack = document.getElementById('mrpHistoryStack'); if (!stack) { stack = document.createElement('div'); stack.id = 'mrpHistoryStack'; team.parentNode.insertBefore(stack, team.nextSibling); } stack.style.display = ''; stack.appendChild(c); if (f) stack.appendChild(f); }
+    if (c) c.style.display = '';
   }
   var origTeam = window.mrpTeamOpen;
   window.mrpTeamOpen = function () { var r = origTeam && origTeam.apply(this, arguments); try { ensureCard(); } catch (e) {} return r; };
