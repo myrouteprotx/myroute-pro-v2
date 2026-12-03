@@ -15436,4 +15436,62 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') loadAct(); });
 })();
 </script>
+<style>#mrpPhotoReport{position:fixed;inset:0;z-index:2147483000;background:#0f172a;color:#fff;overflow:auto;padding:20px;font:15px system-ui}#mrpPhotoReport header{display:flex;justify-content:space-between;align-items:center}#mrpPhotoReport h2{font-size:22px;font-weight:800}#mrpPhotoReport button,.pr-entry{background:#334155;color:white;border:1px solid #64748b;border-radius:8px;padding:9px 12px;cursor:pointer}.pr-entry{display:block;width:100%;margin:12px 0;background:#b71925;font-weight:bold}#mrpPhotoReport input,#mrpPhotoReport select,#mrpPhotoReport textarea{background:#fff;color:#111;border-radius:6px;padding:8px;max-width:100%}#mrpPhotoReport .pr-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}#mrpPhotoReport .pr-card{max-width:950px;margin:16px auto;padding:12px;border:1px solid #64748b;border-radius:12px}#mrpPhotoReport canvas{display:block;max-width:100%;height:auto;touch-action:none;margin:auto}#mrpPhotoReport textarea{display:block;width:100%;min-height:70px;margin-top:10px}</style><script>
+(function(){
+'use strict';
+const el=(tag,text,parent)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(parent)parent.append(n);return n};
+let dialog, list, status, search, layout, cards=[], record, generation=0;
+function button(p,t,fn){const b=el('button',t,p);b.type='button';b.onclick=fn;return b}
+function name(v){return v.businessName||v.homeownerName||v.ownerName||v.streetAddress||v.address||'Property'}
+function close(){if(cards.length&&!confirm('Close and discard this report draft? Original photos will not change.'))return;generation++;dialog.remove();dialog=null;cards=[];record=null}
+function open(){
+if(dialog)return;
+dialog=el('section','',document.body);dialog.id='mrpPhotoReport';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-label','Create Photo Report');
+const head=el('header','',dialog);el('h2','Create Photo Report',head);button(head,'Close',close);
+const controls=el('div','',dialog);controls.className='pr-controls';
+search=el('input','',controls);search.placeholder='Enter file number';search.setAttribute('aria-label','File number');search.onkeydown=e=>{if(e.key==='Enter')lookup()};
+button(controls,'Find file',lookup);layout=el('select','',controls);layout.setAttribute('aria-label','Photos per page');[1,2,4].forEach(n=>{let o=el('option',n+' photos per page',layout);o.value=n});layout.value='2';
+button(controls,'Preview / Save PDF',preview);status=el('p','Enter a file number to load existing project photos.',dialog);status.setAttribute('aria-live','polite');list=el('div','',dialog);search.focus();
+}
+async function lookup(){
+const q=search.value.trim();if(!q)return;
+if(cards.length&&!confirm('Replace the current report draft?'))return;
+const token=++generation;cards=[];record=null;list.replaceChildren();
+const matches=window.mrpFileFind(q).filter(x=>x.r===0);
+if(!matches.length){status.textContent='No accessible file with that number.';return}
+if(matches.length>1){status.textContent='Choose the matching property:';matches.forEach(x=>button(list,name(x.v),()=>load(x.v)));return}
+await load(matches[0].v,token);
+}
+async function load(v,token=++generation){
+record=v;cards=[];list.replaceChildren();const photos=Array.isArray(v.prodPhotos)?v.prodPhotos:[];status.textContent='File #'+v.fileNo+' — '+name(v)+' — '+photos.length+' photos';
+for(const p of photos){if(token!==generation)return;const card=el('article','',list);card.className='pr-card';el('p','Loading photo…',card);
+try{let url=await window.__mrpBlobData(p.id);if(!url)throw Error('Photo unavailable');const img=new Image();img.src=url;await img.decode();if(token!==generation)return;card.replaceChildren();makeCard(card,img,p);if(url.startsWith('blob:'))URL.revokeObjectURL(url)}catch(e){card.textContent='Photo could not load: '+(p.caption||p.id);}}
+}
+function makeCard(card,img,p){
+const c={card,selected:true,description:p.caption||'',marks:[],redo:[],rotation:0,crop:null};cards.push(c);
+const bar=el('div','',card);bar.className='pr-controls';const check=el('input','',bar);check.type='checkbox';check.checked=true;check.onchange=()=>c.selected=check.checked;el('span','Include photo',bar);
+button(bar,'↑',()=>move(c,-1));button(bar,'↓',()=>move(c,1));
+const tools=el('div','',card);tools.className='pr-controls';const tool=el('select','',tools);['Arrow','Circle','Rectangle','Line','Freehand','Highlighter','Text','Number','Measurement','Redact','Blur','Crop','Select / erase'].forEach(t=>el('option',t,tool));tool.setAttribute('aria-label','Annotation tool');
+const color=el('input','',tools);color.type='color';color.value='#ff2525';color.setAttribute('aria-label','Annotation color');
+const width=el('input','',tools);width.type='range';width.min=2;width.max=24;width.value=5;width.setAttribute('aria-label','Line thickness');
+const canvas=el('canvas','',card);c.canvas=canvas;const scale=Math.min(1,1600/Math.max(img.width,img.height));const base=document.createElement('canvas');base.width=Math.round(img.width*scale);base.height=Math.round(img.height*scale);base.getContext('2d').drawImage(img,0,0,base.width,base.height);
+canvas.width=base.width;canvas.height=base.height;const ctx=canvas.getContext('2d');let active=null;
+function draw(m){const [a,b]=[m.points[0],m.points[m.points.length-1]];const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),w=Math.abs(b.x-a.x),h=Math.abs(b.y-a.y);ctx.save();ctx.strokeStyle=ctx.fillStyle=m.color;ctx.lineWidth=m.width;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();
+switch(m.tool){case 'Circle':ctx.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,Math.PI*2);ctx.stroke();break;case 'Rectangle':case 'Crop':ctx.strokeRect(x,y,w,h);break;case 'Redact':ctx.fillStyle='#000';ctx.fillRect(x,y,w,h);break;case 'Blur':if(w>0&&h>0){ctx.filter='blur(15px)';ctx.drawImage(canvas,x,y,w,h,x,y,w,h)}break;case 'Text':case 'Number':ctx.font='bold '+Math.max(22,m.width*5)+'px sans-serif';ctx.fillText(m.text||'',a.x,a.y);break;default:if(m.tool==='Highlighter'){ctx.globalAlpha=.35;ctx.lineWidth=m.width*4}ctx.moveTo(a.x,a.y);(m.tool==='Freehand'||m.tool==='Highlighter'?m.points:[b]).forEach(pt=>ctx.lineTo(pt.x,pt.y));ctx.stroke();if(m.tool==='Arrow'){const angle=Math.atan2(b.y-a.y,b.x-a.x),l=Math.max(18,m.width*4);ctx.beginPath();ctx.moveTo(b.x-l*Math.cos(angle-.5),b.y-l*Math.sin(angle-.5));ctx.lineTo(b.x,b.y);ctx.lineTo(b.x-l*Math.cos(angle+.5),b.y-l*Math.sin(angle+.5));ctx.stroke()}if(m.tool==='Measurement'){ctx.font='bold 24px sans-serif';ctx.fillText(m.text||'',(a.x+b.x)/2,(a.y+b.y)/2-8)}}
+ctx.restore()}
+function render(){ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(base,0,0);c.marks.forEach(draw);if(active)draw(active)}
+function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height}}
+canvas.onpointerdown=e=>{e.preventDefault();canvas.setPointerCapture(e.pointerId);const a=point(e);if(tool.value==='Select / erase'){let i=c.marks.findLastIndex(m=>{const xs=m.points.map(p=>p.x),ys=m.points.map(p=>p.y);return a.x>=Math.min(...xs)-25&&a.x<=Math.max(...xs)+25&&a.y>=Math.min(...ys)-25&&a.y<=Math.max(...ys)+25});if(i>=0){c.marks.splice(i,1);c.redo=[];render()}return}active={tool:tool.value,color:color.value,width:+width.value,points:[a,a]};render()};
+canvas.onpointermove=e=>{if(!active)return;const p=point(e);if(['Freehand','Highlighter'].includes(active.tool))active.points.push(p);else active.points[1]=p;render()};
+canvas.onpointercancel=()=>{active=null;render()};
+canvas.onpointerup=e=>{if(!active)return;const m=active;active=null;if(m.tool==='Text'||m.tool==='Measurement'){m.text=prompt(m.tool==='Measurement'?'Enter measured value and units (manual)':'Enter annotation text');if(!m.text){render();return}}if(m.tool==='Number')m.text=String(c.marks.filter(x=>x.tool==='Number').length+1);if(m.tool==='Crop'){const [a,b]=m.points;c.crop={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(a.x-b.x),h:Math.abs(a.y-b.y)};if(c.crop.w<5||c.crop.h<5)c.crop=null;render();return}c.marks.push(m);c.redo=[];render()};
+button(tools,'Undo',()=>{if(c.marks.length)c.redo.push(c.marks.pop());render()});button(tools,'Redo',()=>{if(c.redo.length)c.marks.push(c.redo.pop());render()});button(tools,'Clear',()=>{if(confirm('Clear annotations and crop?')){c.marks=[];c.redo=[];c.crop=null;c.rotation=0;render()}});button(tools,'Rotate output',()=>{c.rotation=(c.rotation+90)%360;rotation.textContent='Output rotation: '+c.rotation+'°'});const rotation=el('span','Output rotation: 0°',tools);
+const desc=el('textarea','',card);desc.value=c.description;desc.placeholder='Photo description';desc.setAttribute('aria-label','Photo description');desc.oninput=()=>c.description=desc.value;render();
+}
+function move(c,d){let i=cards.indexOf(c),j=i+d;if(j<0||j>=cards.length)return;[cards[i],cards[j]]=[cards[j],cards[i]];cards.forEach(x=>list.append(x.card))}
+function output(c){const src=c.canvas,r=c.crop||{x:0,y:0,w:src.width,h:src.height};const out=document.createElement('canvas');out.width=c.rotation%180?r.h:r.w;out.height=c.rotation%180?r.w:r.h;const ctx=out.getContext('2d');ctx.translate(out.width/2,out.height/2);ctx.rotate(c.rotation*Math.PI/180);ctx.drawImage(src,r.x,r.y,r.w,r.h,-r.w/2,-r.h/2,r.w,r.h);return out.toDataURL('image/jpeg',.9)}
+function preview(){const chosen=cards.filter(c=>c.selected);if(!record||!chosen.length){alert('Select at least one loaded photo.');return}const w=window.open('','_blank');if(!w){alert('Allow pop-ups to preview the report.');return}const d=w.document;d.title='Photo Report - File '+record.fileNo;const style=d.createElement('style');style.textContent='@page{size:letter;margin:0.5in}body{font:14px Arial;color:#222;margin:0}header{border-bottom:3px solid #b71925;padding-bottom:10px;margin-bottom:12px}h1{font-size:22px;margin:0;color:#a51620}h2{font-size:17px;margin:8px 0}section{break-after:page;page-break-after:always}section:last-child{break-after:auto;page-break-after:auto}.photos{display:grid;gap:12px}figure{margin:0;break-inside:avoid}img{width:100%;object-fit:contain;display:block}figcaption{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px}button{margin:10px;padding:10px}@media print{button{display:none}}';d.head.append(style);const print=d.createElement('button');print.textContent='Print / Save as PDF';print.onclick=()=>w.print();d.body.append(print);const n=+layout.value;for(let i=0;i<chosen.length;i+=n){const page=d.createElement('section');d.body.append(page);const header=d.createElement('header');page.append(header);for(const [tag,t] of [['h1','PuroClean West Houston'],['h2','Photo Report — File #'+record.fileNo],['div',name(record)],['div',[record.streetAddress||record.address,record.city,record.state,record.zip||record.zipCode].filter(Boolean).join(', ')],['div',new Date().toLocaleDateString('en-US')+' | Page '+(Math.floor(i/n)+1)+' of '+Math.ceil(chosen.length/n)]]){const e=d.createElement(tag);e.textContent=t;header.append(e)}const grid=d.createElement('div');grid.className='photos';grid.style.gridTemplateColumns=n===4?'1fr 1fr':'1fr';page.append(grid);chosen.slice(i,i+n).forEach((c,j)=>{const f=d.createElement('figure'),im=d.createElement('img'),cap=d.createElement('figcaption');im.src=output(c);im.style.height=n===1?'7in':n===2?'3.25in':'3in';cap.textContent='Photo '+(i+j+1)+' — '+c.description;f.append(im,cap);grid.append(f)})}}
+const panel=document.getElementById('settingsPanel');if(panel){const b=button(panel,'Create Photo Report',open);b.className='pr-entry';panel.insertBefore(b,panel.children[1]||null)}
+})();
+</script>
 </body></html>
