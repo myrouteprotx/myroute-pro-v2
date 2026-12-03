@@ -131,7 +131,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
 #settingsPanel #homeAddrCard button.hsave{height:32px!important;padding:0 22px!important;font-size:12px!important;font-weight:800!important;background:#16a34a!important;border:1px solid #4ade80!important;color:#fff!important;border-radius:10px!important}
 #settingsPanel #homeAddrCard button.hopt{padding:8px 10px!important;font-size:12px!important;border:0!important;border-bottom:1px solid #1e293b!important;background:transparent!important;border-radius:0!important;display:block!important}
 </style>
-</head><body>
+<style>#vtiles{align-items:start!important}#vtiles .vt-tile{min-height:0!important;height:auto!important;align-self:start!important}#vtPlRes{max-height:320px;overflow-y:auto;min-height:0!important}#bulkVerifyPanel .vt-card,#bulkAddressChecklist .vt-card{min-height:0!important;height:auto!important;padding:5px 8px!important;margin:3px 0!important}</style></head><body>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -664,7 +664,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
   
   <!-- Lucide Icons CDN (pinned) -->
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
-  <script src="mrp-verify.js?v=aad0c430"></script>
+  <script src="mrp-verify.js?v=697d99c6"></script>
   <script>
     /* Icons are drawn once per screen refresh instead of once per call (the page used to rescan itself dozens of times per save, which slowed phones down) */
     (function () {
@@ -13947,6 +13947,12 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     b.innerHTML = 'From visit: <b>' + esc(v.businessName || 'Visit') + '</b>' + (v.fileNo ? ' &middot; file #' + esc(v.fileNo) : '') + ' &middot; <button type="button" class="vt-link" onclick="vtClearSrc()">Stop linking</button>';
   }
   window.vtClearSrc = function () { vt.src = null; srcBanner(); };
+  window.vtResetAll=function(){vt.src=null;vt.place=null;srcBanner();$('vtFile').value='';$('vtAddr').value='';$('vtBiz').textContent='';vtReset();};
+  window.vtClearSearch=function(){vt.results=[];$('vtPlQ').value='';$('vtPlRes').replaceChildren();};
+  function addClear(id,label,fn){var el=document.createElement('button');el.type='button';el.className='vt-btn alt';el.textContent=label;el.onclick=function(){if(!$('vtBtn').disabled&&!$('vtPlBtn').disabled)fn();};$(id).after(el);}
+  addClear('vtBtn','Clear Address',window.vtResetAll);
+  addClear('vtPlBtn','Clear Search',window.vtClearSearch);
+
   window.vtLoadVisit = function (id) {
     var v = visitById(id); if (!v) return;
     try { var dp = $('detailPage'); if (dp && !dp.classList.contains('hidden')) closeDetail(true); } catch (e) {}
