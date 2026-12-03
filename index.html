@@ -164,11 +164,69 @@ body.mrp-modal-open *{animation-play-state:paused !important}
   var KEY = 'mrp_db_v1', PEND = 'mrp_pending_v1', PBLOB = 'mrp_pending_blobs_v1', SYNCED = 'mrp_synced_uid';
   var store = {}, pending = {}, pendingBlobs = [], listeners = {}, sb = null, uid = null, online = true;
   var SIGNED_OUT = 'mrp_signed_out', signingOut = false;
+  var VIEW_AS_KEY = 'mrp_view_as', viewRequest = null, employee = null, ownerTools = false;
+  try { viewRequest = JSON.parse(sessionStorage.getItem(VIEW_AS_KEY) || 'null'); } catch (e) {}
+  var previewStorage = new Map();
+  window.__mrpUiStorage = viewRequest ? {
+    getItem: function (key) { return previewStorage.has(key) ? previewStorage.get(key) : null; },
+    setItem: function (key, value) { previewStorage.set(key, String(value)); },
+    removeItem: function (key) { previewStorage.delete(key); }
+  } : localStorage;
+  function clearViewAs() { sessionStorage.removeItem(VIEW_AS_KEY); }
+  function viewRead(member, resource, offset, key) {
+    return sb.rpc('mrp_view_as_read', { p_member: member, p_resource: resource, p_offset: offset || 0, p_key: key || null });
+  }
+  function stopPreview(message) {
+    showAuthStatus(message, function () { clearViewAs(); location.reload(); }, 'Return to My Account');
+  }
+  async function switchAccount(next, button, feedback) {
+    button.disabled = true;
+    feedback.textContent = 'Finishing pending saves…';
+    try {
+      await flush();
+      if (flushing || Object.keys(pending).length || pendingBlobs.length) throw new Error('Saves are still pending. Try again once they finish.');
+      if (next) sessionStorage.setItem(VIEW_AS_KEY, JSON.stringify(next)); else clearViewAs();
+      location.reload();
+    } catch (e) {
+      feedback.textContent = e.message || 'Could not switch accounts. Try again.';
+      button.disabled = false;
+    }
+  }
+  function showViewBanner() {
+    var banner = document.createElement('aside');
+    banner.id = 'mrpViewAsBanner';
+    banner.setAttribute('aria-label', 'View As User');
+    var label = document.createElement('strong');
+    var roleNames = { admin: 'Administrator', manager: 'Manager', user: 'User', viewer: 'Viewer' };
+    label.textContent = 'Viewing ' + employee.label + ' (' + roleNames[employee.role] + ')';
+    var detail = document.createElement('span');
+    detail.textContent = employee.role === 'viewer' && !ownerTools
+      ? 'View only'
+      : 'Edits are saved as you, the Owner';
+    var feedback = document.createElement('span');
+    feedback.setAttribute('role', 'status');
+    var edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = ownerTools ? 'Show Employee Permissions' : 'Enable Owner Editing Controls';
+    edit.onclick = function () {
+      return switchAccount({ actor: uid, member: employee.member, edit: !ownerTools }, edit, feedback);
+    };
+    var back = document.createElement('button');
+    back.type = 'button';
+    back.textContent = 'Return to My Account';
+    back.onclick = function () { return switchAccount(null, back, feedback); };
+    banner.append(label, detail, edit, back, feedback);
+    document.body.prepend(banner);
+    if (window.ResizeObserver) new ResizeObserver(function () {
+      document.documentElement.style.setProperty('--mrp-view-banner-height', banner.getBoundingClientRect().height + 'px');
+    }).observe(banner);
+  }
+  var previewRevision = 0;
   var viewOnly = false, dataOwner = null; // a viewer account sees the owner's data, and nothing it changes is ever saved
   function ls(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  store = ls(KEY, {}); pending = ls(PEND, {}); pendingBlobs = ls(PBLOB, []);
-  function persist() { if (viewOnly) return; lsSet(KEY, store); lsSet(PEND, pending); lsSet(PBLOB, pendingBlobs); }
+  if (!viewRequest) { store = ls(KEY, {}); pending = ls(PEND, {}); pendingBlobs = ls(PBLOB, []); }
+  function persist() { if (viewOnly || employee) return; lsSet(KEY, store); lsSet(PEND, pending); lsSet(PBLOB, pendingBlobs); }
   function clone(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
 
   /* ---------- local document store with live listeners ---------- */
@@ -186,6 +244,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
   function write(path, val) {
     if (val === null) delete store[path]; else store[path] = clone(val);
     if (viewOnly) { notify(path); return Promise.resolve(); }
+    if (employee) previewRevision++;
     pending[path] = val === null ? null : clone(val);
     persist(); notify(path); scheduleFlush();
     return Promise.resolve();
@@ -353,13 +412,19 @@ body.mrp-modal-open *{animation-play-state:paused !important}
 
   /* ---------- receiving from the database ---------- */
   async function pull() {
-    var rows = [], from = 0;
+    var revision = previewRevision;
+    var rows = [], from = 0, pageSize = employee ? 500 : 1000;
     while (true) {
-      var r = await sb.from('docs').select('path,data').eq('owner', dataOwner || uid).range(from, from + 999);
-      if (r.error) throw r.error; rows = rows.concat(r.data || []); if (!r.data || r.data.length < 1000) break; from += 1000;
+      var r = employee ? await viewRead(employee.member, 'docs', from)
+        : await sb.from('docs').select('path,data').eq('owner', dataOwner || uid).range(from, from + pageSize - 1);
+      if (r.error) throw r.error;
+      rows = rows.concat(r.data || []);
+      if (!r.data || r.data.length < pageSize) break;
+      from += pageSize;
     }
+    if (employee && (revision !== previewRevision || flushing)) return;
     var remote = {}; rows.forEach(function (x) { remote[x.path] = x.data; });
-    var first = !viewOnly && !dataOwner && localStorage.getItem(SYNCED) !== uid;
+    var first = !employee && !viewOnly && !dataOwner && localStorage.getItem(SYNCED) !== uid;
     var changed = {};
     Object.keys(remote).forEach(function (p) { if (pending[p] === undefined && JSON.stringify(store[p]) !== JSON.stringify(remote[p])) { store[p] = remote[p]; changed[p] = 1; } });
     if (first) {
@@ -395,7 +460,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     });
   }
 
-  function showAuthStatus(message, retry) {
+  function showAuthStatus(message, retry, retryLabel) {
     var o = document.getElementById('mrpAuthStatus');
     if (!o) {
       o = document.createElement('div'); o.id = 'mrpAuthStatus';
@@ -406,7 +471,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     o.setAttribute('aria-live', 'polite');
     if (retry) {
       var button = document.createElement('button');
-      button.type = 'button'; button.textContent = 'Retry'; button.onclick = retry;
+      button.type = 'button'; button.textContent = retryLabel || 'Retry'; button.onclick = retry;
       button.style.cssText = 'padding:10px;color:#0b1127;background:#00e6c7;border-radius:8px';
       o.appendChild(button);
       button.focus();
@@ -495,6 +560,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
   window.__mrpSignOut = async function () {
     if (signingOut) return;
     signingOut = true;
+    try { clearViewAs(); } catch (e) {}
     localStorage.setItem(SIGNED_OUT, '1');
     showAuthStatus('Signing out…');
     var deadline;
@@ -533,6 +599,10 @@ body.mrp-modal-open *{animation-play-state:paused !important}
       await clearWorkerAuth();
     }
     if (!ok) {
+      if (viewRequest && !signedOut) {
+        stopPreview('Connect to the internet to open View As User.');
+        return null;
+      }
       if (signedOut) {
         await new Promise(function () {
           showAuthStatus('Sign-in is unavailable. Reconnect to the internet and retry.', function () { location.reload(); });
@@ -553,6 +623,11 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     if (emailSession && (linkType === 'invite' || linkType === 'recovery')) {
       showNewPassword();
       await new Promise(function () {}); // The password form reloads after a successful reset.
+    }
+    if (viewRequest && (signedOut || !session || viewRequest.actor !== session.user.id)) {
+      clearViewAs();
+      location.reload();
+      return null;
     }
     if ((signedOut && !(emailSession && linkType === 'signup')) || !session) {
       if (!signedOut && !navigator.onLine && localStorage.getItem('mrp_uid')) { uid = localStorage.getItem('mrp_uid'); return; }
@@ -578,7 +653,26 @@ body.mrp-modal-open *{animation-play-state:paused !important}
         if (vq && vq.data && vq.data.owner) { role = 'viewer'; dataOwner = vq.data.owner; }
       } catch (e) {}
     }
-    if (role === 'viewer') { viewOnly = true; store = {}; pending = {}; pendingBlobs = []; }
+    if (viewRequest) {
+      var context;
+      try { context = await viewRead(viewRequest.member, 'context'); } catch (e) {}
+      if (!context || context.error || !context.data || role !== 'owner') {
+        stopPreview('View As User is unavailable. Your Owner session and employee membership must be active.');
+        return null;
+      }
+      employee = context.data;
+      ownerTools = viewRequest.edit === true;
+      role = ownerTools ? 'owner' : employee.role;
+      window.__mrpViewAs = employee;
+      window.__mrpViewAsRead = function (resource, key) { return viewRead(employee.member, resource, 0, key); };
+      document.documentElement.classList.add('mrp-view-as');
+      if (employee.role === 'viewer' && !ownerTools) { viewOnly = true; window.__mrpViewOnly = true; }
+      showViewBanner();
+      window.addEventListener('beforeunload', function (event) {
+        if (flushing || Object.keys(pending).length || pendingBlobs.length) { event.preventDefault(); event.returnValue = ''; }
+      });
+    }
+    if (!employee && role === 'viewer') { viewOnly = true; store = {}; pending = {}; pendingBlobs = []; }
     else if (dataOwner && localStorage.getItem('mrp_uid') !== uid) {
       // a team member signing in on a device that held someone else's copy: start clean so nothing of theirs is mixed in
       try { localStorage.removeItem(KEY); localStorage.removeItem(PEND); localStorage.removeItem(PBLOB); localStorage.removeItem(SYNCED); } catch (e) {}
@@ -586,10 +680,27 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     }
     window.__mrpRole = role; window.__mrpOwner = dataOwner || uid;
     try { document.documentElement.classList.add('mrp-role-' + role); } catch (e) {}
-    window.__mrpRpc = function (name, args) { return sb.rpc(name, args || {}); };
+    window.__mrpRpc = function (name, args) {
+      if (employee && name === 'mrp_record_history') return viewRead(employee.member, 'history', 0, args.p_key);
+      if (employee && !ownerTools && name === 'mrp_team_roster') return viewRead(employee.member, 'roster');
+      return sb.rpc(name, args || {});
+    };
     window.__mrpTable = function (t) { return sb.from(t); };
     window.__mrpInvoke = function (name, body) { if (!sb) return Promise.reject(new Error('offline')); return sb.functions.invoke(name, { body: body }); };
     window.__mrpUid = uid;
+    window.__mrpStartViewAs = async function (member, button, feedback) {
+      if (role !== 'owner' || employee) return;
+      button.disabled = true;
+      feedback.textContent = 'Opening employee view…';
+      try {
+        var result = await viewRead(member, 'context');
+        if (result.error) throw result.error;
+        await switchAccount({ actor: uid, member: member }, button, feedback);
+      } catch (e) {
+        feedback.textContent = e.message || 'Could not open employee view.';
+        button.disabled = false;
+      }
+    };
     // Signed-in identity: name and initials are kept on the server against this login, not typed fresh each time
     window.__mrpProfile = null;
     try {
@@ -604,7 +715,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
         if (pr && !okc) { localStorage.setItem('mrp_pre_' + uid, JSON.stringify({ name: pr.name || '', initials: pr.initials || '' })); } else localStorage.removeItem('mrp_pre_' + uid);
       }
     } catch (e) {}
-    if (viewOnly) {
+    if (!employee && viewOnly) {
       try { localStorage.removeItem(KEY); localStorage.removeItem(PEND); localStorage.removeItem(PBLOB); localStorage.removeItem(SYNCED); } catch (e) {}
       window.__mrpViewOnly = true;
       var vb = document.createElement('div');
@@ -625,7 +736,29 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     }
     updateWorkerAuth(session);
     sb.auth.onAuthStateChange(function (ev, s) { updateWorkerAuth(s); });
-    try { await pull(); listen(); } catch (e) { online = false; }
+    if (employee) {
+      try { await pull(); } catch (e) {
+        stopPreview('Could not load the employee’s application.');
+        return null;
+      }
+      var refreshing = false;
+      async function refreshPreview() {
+        if (refreshing || signingOut || document.visibilityState === 'hidden') return;
+        refreshing = true;
+        try {
+          var current = await viewRead(employee.member, 'context');
+          if (current.error) throw current.error;
+          if (current.data.role !== employee.role) { location.reload(); return; }
+          await pull();
+        } catch (e) {
+          if (isDenied(e)) stopPreview('View As User access has ended.');
+        } finally { refreshing = false; }
+      }
+      setInterval(refreshPreview, 20000);
+      document.addEventListener('visibilitychange', refreshPreview);
+    } else {
+      try { await pull(); listen(); } catch (e) { online = false; }
+    }
     scheduleFlush();
   })();
   window.__mrpGetInitials = function () { try { return localStorage.getItem('mrp_init_' + (uid || localStorage.getItem('mrp_uid') || '')) || ''; } catch (e) { return ''; } };
@@ -666,7 +799,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     window.__mrpBlobData(m[1]).then(function (u) { if (u) { el.style.display = ''; el.src = u; } }).catch(function () {});
   }, true);
   window.__mrpFn = async function (name, body) { if (!sb) throw new Error('offline'); var r = await sb.functions.invoke(name, { body: body }); if (r.error) { var d = ''; try { var c = r.error.context; if (c && c.status) { d = 'HTTP ' + c.status + ' '; var j = await c.clone().json(); d += (j.error || '') + ' ' + (j.detail || ''); } } catch (x) {} throw new Error((d || r.error.message || 'function_error').trim().slice(0, 140)); } return r.data; };
-  window.claude = { use: function (name) { return ready.then(function () { return name === 'db' ? db : name === 'assets' ? assets : null; }); } };
+  window.claude = { use: function (name) { return ready.then(function (result) { return result === null ? null : name === 'db' ? db : name === 'assets' ? assets : null; }); } };
   if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
 })();
 </script>
@@ -1947,6 +2080,20 @@ body.mrp-modal-open *{animation-play-state:paused !important}
   #rmBtnGroup > a, #rmBtnGroup > button { width: 118px !important; height: 32px !important; padding: 0 6px !important; justify-content: center !important; font-size: 10.5px !important; gap: 5px !important; white-space: nowrap !important; }
   #rmBtnGroup > a svg, #rmBtnGroup > button svg { width: 12px !important; height: 12px !important; }
 }
+#mrpViewAsBanner {
+  position:fixed; inset:0 0 auto; z-index:99998; display:flex; flex-wrap:wrap; align-items:center;
+  justify-content:center; gap:6px 12px; padding:calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+  background:#142f40; border-bottom:2px solid #5eead4; color:#f0fdfa; font:600 13px system-ui;
+}
+#mrpViewAsBanner button, .tm-view {
+  padding:5px 10px; border:1px solid #5eead4; border-radius:8px; background:#064e4b;
+  color:#f0fdfa; font:700 12px system-ui;
+}
+#mrpViewAsBanner :disabled, .tm-view:disabled { opacity:.6; }
+html.mrp-view-as body { padding-top:var(--mrp-view-banner-height, 56px); }
+html.mrp-view-as #mrpMsg { top:var(--mrp-view-banner-height, 56px) !important; }
+html.mrp-view-as #mrpMsg > div { max-height:calc(100dvh - var(--mrp-view-banner-height, 56px) - 24px); }
+html.mrp-view-as [onclick^="mrpActRespond"], html.mrp-view-as [onclick^="mrpActDismiss"] { display:none !important; }
 /* Team roles: what each level can see and use */
 html.mrp-role-manager .mrp-admin-only, html.mrp-role-user .mrp-admin-only, html.mrp-role-viewer .mrp-admin-only { display: none !important; }
 html.mrp-role-manager button[onclick^="delete"], html.mrp-role-user button[onclick^="delete"], html.mrp-role-viewer button[onclick^="delete"],
@@ -3887,8 +4034,8 @@ Add New Stop
 
     const todayString = centralDate();
     function doneKey() { return 'mrp_done_' + todayString; }
-    function isDoneToday() { try { return localStorage.getItem(doneKey()) === '1'; } catch (e) { return false; } }
-    function toggleDoneToday() { try { if (isDoneToday()) localStorage.removeItem(doneKey()); else localStorage.setItem(doneKey(), '1'); } catch (e) {} updateTodayBadge(); }
+    function isDoneToday() { try { return window.__mrpUiStorage.getItem(doneKey()) === '1'; } catch (e) { return false; } }
+    function toggleDoneToday() { try { if (isDoneToday()) window.__mrpUiStorage.removeItem(doneKey()); else window.__mrpUiStorage.setItem(doneKey(), '1'); } catch (e) {} updateTodayBadge(); }
     function updateTodayBadge() {
       const el = document.getElementById('todayCountBadge'); if (!el) return;
       const n = window.__todayN || 0, done = isDoneToday();
@@ -3949,10 +4096,10 @@ Add New Stop
 
     // Safe wrappers: browser storage can be unavailable or empty in a hosted page
     function lsGet(key) {
-      try { return localStorage.getItem(key); } catch (e) { return null; }
+      try { return window.__mrpUiStorage.getItem(key); } catch (e) { return null; }
     }
     function lsSet(key, value) {
-      try { localStorage.setItem(key, value); } catch (e) { /* ignore */ }
+      try { window.__mrpUiStorage.setItem(key, value); } catch (e) { /* ignore */ }
     }
 
     function seedPurocleanRoute() {
@@ -4234,7 +4381,7 @@ Add New Stop
         if (!db) return;
 
         const marker = await db.doc('meta/init').get();
-        if (!marker.exists) {
+        if (!marker.exists && !window.__mrpViewAs) {
           // First device to connect: upload what is already on this device.
           for (const v of visits) {
             await db.collection('visits').doc(v.id).set(v);
@@ -4884,7 +5031,7 @@ Add New Stop
     // ----- Plan my route: shortest driving order, leaving from and returning to the saved address -----
     const HOME_KEY = 'mrp_home_v1';
     function homeData() {
-      let d = null; try { d = JSON.parse(localStorage.getItem(HOME_KEY) || 'null'); } catch (e) {}
+      let d = null; try { d = JSON.parse(window.__mrpUiStorage.getItem(HOME_KEY) || 'null'); } catch (e) {}
       if (!d) d = { list: [], def: 0 };
       if (!d.list) d = { list: d.addr ? [{ label: 'Office', addr: d.addr, lat: d.lat == null ? null : d.lat, lng: d.lng == null ? null : d.lng }] : [], def: 0 };
       if (!(d.def >= 0 && d.def < d.list.length)) d.def = 0;
@@ -4893,7 +5040,7 @@ Add New Stop
     function homeEntry() { const d = homeData(); return d.list[d.def] || null; }
     function homeAddr() { const e = homeEntry(); return e ? e.addr : ''; }
     function homeSave(d) {
-      try { localStorage.setItem(HOME_KEY, JSON.stringify(d)); } catch (e) {}
+      try { window.__mrpUiStorage.setItem(HOME_KEY, JSON.stringify(d)); } catch (e) {}
       try { dbHandle.doc('meta/home').set({ data: JSON.stringify(d), at: new Date().toISOString() }); } catch (e) {}
     }
     let HD = null;
@@ -4938,7 +5085,7 @@ Add New Stop
     function fillHomeInput() {
       homeRender();
       if (homeData().list.length) return;
-      try { dbHandle.doc('meta/home').get().then(d => { if (d && d.exists) { const x = d.data(); if (x && x.data) { localStorage.setItem(HOME_KEY, x.data); homeRender(); } } }); } catch (e) {}
+      try { dbHandle.doc('meta/home').get().then(d => { if (d && d.exists) { const x = d.data(); if (x && x.data) { window.__mrpUiStorage.setItem(HOME_KEY, x.data); homeRender(); } } }); } catch (e) {}
     }
     function homeStatus(t) { const st = document.getElementById('homeAddrStatus'); if (st) st.textContent = t; }
     function photonLine(f) {
@@ -5027,12 +5174,12 @@ Add New Stop
       const c = document.getElementById('rmdCount'); if (c) { const n = rmdActive().length; c.textContent = n + ' of ' + rmdList().length + ' stop' + (rmdList().length === 1 ? '' : 's') + ' checked for ' + rfNice(todayString); }
     }
     function rmdClose() {
-      const c = document.getElementById('rmdOff'); if (c && c.checked) { try { localStorage.setItem('mrp_remind_off', todayString); } catch (e) {} }
+      const c = document.getElementById('rmdOff'); if (c && c.checked) { try { window.__mrpUiStorage.setItem('mrp_remind_off', todayString); } catch (e) {} }
       const o = document.getElementById('remindOverlay'); if (o) o.remove();
     }
     function rmdShow() {
       const list = rmdList(); if (!list.length) return;
-      try { if (localStorage.getItem('mrp_remind_off') === todayString) { rmdShown = true; return; } } catch (e) {}
+      try { if (window.__mrpUiStorage.getItem('mrp_remind_off') === todayString) { rmdShown = true; return; } } catch (e) {}
       rmdShown = true; const old = document.getElementById('remindOverlay'); if (old) old.remove();
       const em = document.querySelector('#companyBrand > img'); const logo = (em && em.getAttribute('src')) || 'icon-192.png?v=2';
       const rows = list.map((v, i) => '<li style="padding:10px 0;border-bottom:1px solid #324256"><label style="display:flex;align-items:flex-start;gap:12px"><input type="checkbox" ' + (v.routeSkip === todayString ? '' : 'checked ') + 'onchange="rmdToggle(\'' + v.id + '\', this.checked)" style="width:24px;height:24px;min-width:24px;accent-color:#00e6c7;margin-top:2px"><span><span style="display:block;font-size:16px;font-weight:800;color:#fff"><span style="color:#fbbaa6">' + (i + 1) + '.</span> ' + escapeHtml(routeName(v)) + '</span><span style="display:block;font-size:14px;color:#cad4e2;word-break:break-word">' + escapeHtml(v.streetAddress || 'No street address') + '</span></span></label></li>').join('');
@@ -7588,7 +7735,7 @@ Add New Stop
     }
 
     // Map picture style: Light, Dark or Off (remembered on this device)
-    function rmGetStyle() { try { const m = localStorage.getItem('mrp_map_style'); if (m === 'light' || m === 'dark' || m === 'off') return m; } catch (e) {} return 'light'; }
+    function rmGetStyle() { try { const m = window.__mrpUiStorage.getItem('mrp_map_style'); if (m === 'light' || m === 'dark' || m === 'off') return m; } catch (e) {} return 'light'; }
     function rmApplyStyle() {
       const m = rmGetStyle();
       const box = rmEl('rmTiles'), btn = rmEl('rmStyleBtn'), cr = rmEl('rmCredit');
@@ -7598,7 +7745,7 @@ Add New Stop
     }
     function rmCycleStyle() {
       const next = { light: 'dark', dark: 'off', off: 'light' }[rmGetStyle()];
-      try { localStorage.setItem('mrp_map_style', next); } catch (e) {}
+      try { window.__mrpUiStorage.setItem('mrp_map_style', next); } catch (e) {}
       rmApplyStyle();
     }
 
@@ -7796,7 +7943,7 @@ Add New Stop
     async function rmOfficePoint() {
       let e = null;
       try { e = homeEntry(); } catch (er) {}
-      if (!e) { try { const d = await dbHandle.doc('meta/home').get(); if (d && d.exists) { const x = d.data(); if (x && x.data) { localStorage.setItem(HOME_KEY, x.data); homeRender(); e = homeEntry(); } } } catch (er) {} }
+      if (!e) { try { const d = await dbHandle.doc('meta/home').get(); if (d && d.exists) { const x = d.data(); if (x && x.data) { window.__mrpUiStorage.setItem(HOME_KEY, x.data); homeRender(); e = homeEntry(); } } } catch (er) {} }
       if (!e) return null;
       if (Number.isFinite(e.lat) && Number.isFinite(e.lng)) return { lat: e.lat, lng: e.lng };
       try { const g = await rmGeo(e.addr); if (g) { const d = homeData(); const en = d.list[d.def]; if (en) { en.lat = g[0]; en.lng = g[1]; homeSave(d); } return { lat: g[0], lng: g[1] }; } } catch (er) {}
@@ -8192,7 +8339,7 @@ Add New Stop
     }
 
     // ----- Your location and the stops nearest to you -----
-    let RM_NEAR_MI = (function () { try { var n = parseFloat(localStorage.getItem('mrpNearMiles')); return n > 0 && n <= 500 ? n : 3; } catch (e) { return 3; } })();
+    let RM_NEAR_MI = (function () { try { var n = parseFloat(window.__mrpUiStorage.getItem('mrpNearMiles')); return n > 0 && n <= 500 ? n : 3; } catch (e) { return 3; } })();
     setTimeout(function () { var i = document.getElementById('rmMilesInput'); if (i) i.value = RM_NEAR_MI; }, 0);
     (function () {
       var st = document.getElementById('rmStage'); if (!st) return;
@@ -8223,7 +8370,7 @@ Add New Stop
       var n = parseFloat(val);
       if (!(n > 0)) return;
       RM_NEAR_MI = Math.min(500, Math.max(0.5, n));
-      try { localStorage.setItem('mrpNearMiles', String(RM_NEAR_MI)); } catch (e) {}
+      try { window.__mrpUiStorage.setItem('mrpNearMiles', String(RM_NEAR_MI)); } catch (e) {}
       var inp = document.getElementById('rmMilesInput');
       if (inp && document.activeElement !== inp) inp.value = RM_NEAR_MI;
       rmNear();
@@ -8241,7 +8388,7 @@ Add New Stop
     async function rmUseOffice() {
       let e = homeEntry();
       if (!e) {
-        try { const d = await dbHandle.doc('meta/home').get(); if (d && d.exists) { const x = d.data(); if (x && x.data) { localStorage.setItem(HOME_KEY, x.data); homeRender(); e = homeEntry(); } } } catch (er) {}
+        try { const d = await dbHandle.doc('meta/home').get(); if (d && d.exists) { const x = d.data(); if (x && x.data) { window.__mrpUiStorage.setItem(HOME_KEY, x.data); homeRender(); e = homeEntry(); } } } catch (er) {}
       }
       if (!e) return false;
       let lat = e.lat, lng = e.lng;
@@ -12445,10 +12592,10 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
   }
   function saveOrder() {
     var order = currentOrder();
-    try { localStorage.setItem(KEY, JSON.stringify(order)); } catch (e) {}
+    try { window.__mrpUiStorage.setItem(KEY, JSON.stringify(order)); } catch (e) {}
     try { if (typeof dbHandle !== 'undefined' && dbHandle) dbHandle.doc('meta/layout').set({ order: order, at: new Date().toISOString() }); } catch (e) {}
   }
-  function loadLocal() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function loadLocal() { try { return JSON.parse(window.__mrpUiStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
   function title(id) { for (var i = 0; i < ITEMS.length; i++) if (ITEMS[i][0] === id) return ITEMS[i][1]; return id; }
 
   function handleFor(id) {
@@ -12472,7 +12619,7 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
     b.innerHTML = '<div><b>Rearranging.</b> Drag a bar up or down, or use the arrows. Click a bar to open that box and resize what is inside it. Then press Done.</div><div class="mrp-bar-btns"><button type="button" data-mrp-restore="1">Restore deleted</button><button type="button" id="mrpArrReset" title="Esc">Back to original order (Esc)</button><button type="button" id="mrpArrDone">Done</button></div>';
     document.body.appendChild(b);
     el('mrpArrDone').onclick = stop;
-    el('mrpArrReset').onclick = function () { try { if (window.mrpResetBoxSizes) window.mrpResetBoxSizes(); } catch (e) {} try { localStorage.removeItem(KEY); } catch (e) {} try { if (typeof dbHandle !== 'undefined' && dbHandle) dbHandle.doc('meta/layout').set({ order: [], at: new Date().toISOString() }); } catch (e) {} applyOrder(ITEMS.map(function (i) { return i[0]; })); };
+    el('mrpArrReset').onclick = function () { try { if (window.mrpResetBoxSizes) window.mrpResetBoxSizes(); } catch (e) {} try { window.__mrpUiStorage.removeItem(KEY); } catch (e) {} try { if (typeof dbHandle !== 'undefined' && dbHandle) dbHandle.doc('meta/layout').set({ order: [], at: new Date().toISOString() }); } catch (e) {} applyOrder(ITEMS.map(function (i) { return i[0]; })); };
     return b;
   }
   function start() {
@@ -12507,7 +12654,7 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
       var tries = 0, t = setInterval(function () {
         tries++; if (typeof dbHandle !== 'undefined' && dbHandle) {
           clearInterval(t);
-          try { dbHandle.doc('meta/layout').get().then(function (d) { if (d && d.exists && !arranging) { var data = d.data(); if (data && data.order && data.order.length) { try { localStorage.setItem(KEY, JSON.stringify(data.order)); } catch (e) {} applyOrder(data.order); } } }); } catch (e) {}
+          try { dbHandle.doc('meta/layout').get().then(function (d) { if (d && d.exists && !arranging) { var data = d.data(); if (data && data.order && data.order.length) { try { window.__mrpUiStorage.setItem(KEY, JSON.stringify(data.order)); } catch (e) {} applyOrder(data.order); } } }); } catch (e) {}
         } else if (tries > 40) clearInterval(t);
       }, 500);
     }
@@ -12541,10 +12688,10 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
   }
   function save() {
     var d = snapshot();
-    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+    try { window.__mrpUiStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
     try { if (typeof dbHandle !== 'undefined' && dbHandle) dbHandle.doc('meta/layout2').set({ data: JSON.stringify(d), at: new Date().toISOString() }); } catch (e) {}
   }
-  function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function load() { try { return JSON.parse(window.__mrpUiStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
   function blockClicks(e) { if (on && e.target.closest && e.target.closest('#weekPills, #statCardsSection')) { e.stopPropagation(); e.preventDefault(); } }
   function bar() {
     var b = el('mrpItemsBar'); if (b) return b;
@@ -12606,7 +12753,7 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
       tries++;
       if (typeof dbHandle !== 'undefined' && dbHandle) {
         clearInterval(t);
-        try { dbHandle.doc('meta/layout2').get().then(function (d) { if (d && d.exists && !on) { var x = d.data(); if (x && x.data) { try { var parsed = JSON.parse(x.data); localStorage.setItem(KEY, x.data); apply(parsed); } catch (e) {} } } }); } catch (e) {}
+        try { dbHandle.doc('meta/layout2').get().then(function (d) { if (d && d.exists && !on) { var x = d.data(); if (x && x.data) { try { var parsed = JSON.parse(x.data); window.__mrpUiStorage.setItem(KEY, x.data); apply(parsed); } catch (e) {} } } }); } catch (e) {}
       } else if (tries > 40) clearInterval(t);
     }, 500);
   }
@@ -12631,9 +12778,9 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
   function ensureKeys() { sections().forEach(function (sec) { allItems(sec).forEach(function (n, i) { if (!n.dataset.mrpK) n.dataset.mrpK = n.id || (sec.id + '~' + n.tagName.toLowerCase() + i); }); }); }
   function byKey() { var m = {}; document.querySelectorAll('[data-mrp-k]').forEach(function (n) { m[n.dataset.mrpK] = n; }); return m; }
   function visibleItems(sec) { return allItems(sec).filter(function (n) { return !n.closest('.hidden') && !n.classList.contains('mrp-hidden'); }); }
-  function rd(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
+  function rd(k, d) { try { var v = JSON.parse(window.__mrpUiStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
   function wr(k, v, docPath) {
-    try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
+    try { window.__mrpUiStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
     try { if (typeof dbHandle !== 'undefined' && dbHandle) dbHandle.doc(docPath).set({ data: JSON.stringify(v), at: new Date().toISOString() }); } catch (e) {}
   }
   function setSize(n, w, h) {
@@ -12717,7 +12864,7 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
   });
   window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
   function applyAll() { applyMoves(rd(MKEY, [])); applySizes(rd(SKEY, {})); applyHidden(rd(HKEY, [])); }
-  function pull(path, key, fn) { try { dbHandle.doc(path).get().then(function (d) { if (d && d.exists) { var x = d.data(); if (x && x.data) { try { localStorage.setItem(key, x.data); fn(JSON.parse(x.data)); } catch (e) {} } } }); } catch (e) {} }
+  function pull(path, key, fn) { try { dbHandle.doc(path).get().then(function (d) { if (d && d.exists) { var x = d.data(); if (x && x.data) { try { window.__mrpUiStorage.setItem(key, x.data); fn(JSON.parse(x.data)); } catch (e) {} } } }); } catch (e) {} }
   function init() {
     if (!isDesktop()) return;
     ensureKeys(); applyAll();
@@ -12740,9 +12887,9 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
   function el(id) { return document.getElementById(id); }
   function isDesktop() { try { return window.matchMedia('(min-width: 1100px)').matches; } catch (e) { return false; } }
   function S(tail) { return TABLES.map(function (t) { return 'table:has(#' + t + ') ' + tail; }).join(','); }
-  function load() { try { var v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && v.order && v.order.length === 6 && v.w && v.w.length === 6 ? v : null; } catch (e) { return null; } }
+  function load() { try { var v = JSON.parse(window.__mrpUiStorage.getItem(KEY) || 'null'); return v && v.order && v.order.length === 6 && v.w && v.w.length === 6 ? v : null; } catch (e) { return null; } }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(L || {})); } catch (e) {}
+    try { window.__mrpUiStorage.setItem(KEY, JSON.stringify(L || {})); } catch (e) {}
     try { if (typeof dbHandle !== 'undefined' && dbHandle) dbHandle.doc(PATH).set({ data: JSON.stringify(L || {}), at: new Date().toISOString() }); } catch (e) {}
   }
   function fresh() { return { order: [1, 2, 3, 4, 5, 6], w: DEFW.slice(), blocks: {}, noteH: 0, noteW: 0, align: {} }; }
@@ -12789,7 +12936,7 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
     b.innerHTML = '<div><b>Editing the visit lists.</b> Drag a column title to move that column. Drag the edge of a title to make the column wider or narrower. Use the small arrows under a title to move its text left, center or right. In the Notes column, drag the boxes up or down to reorder them, and drag the bottom-right corner of the notes box to make it bigger or smaller, wider or taller. Then press Done.</div><div style="display:flex;gap:8px"><button type="button" id="mrpVLReset" style="padding:8px 14px;border-radius:10px;background:#324256;color:#fff;font-weight:800;font-size:12px">Back to original</button><button type="button" id="mrpVLDone" style="padding:8px 18px;border-radius:10px;background:#019a85;color:#fff;font-weight:900;font-size:12px">Done</button></div>';
     document.body.appendChild(b);
     el('mrpVLDone').onclick = stop;
-    el('mrpVLReset').onclick = function () { L = null; try { localStorage.removeItem(KEY); } catch (e) {} save(); apply(); document.body.classList.remove('mrp-vl-on'); if (styleEl) styleEl.textContent = ''; stop(); };
+    el('mrpVLReset').onclick = function () { L = null; try { window.__mrpUiStorage.removeItem(KEY); } catch (e) {} save(); apply(); document.body.classList.remove('mrp-vl-on'); if (styleEl) styleEl.textContent = ''; stop(); };
     var st = document.createElement('style');
     st.textContent = 'body.mrp-vedit table:has(#visitsTableBody) thead th,body.mrp-vedit table:has(#todayTableBody) thead th,body.mrp-vedit table:has(#yesterdayTableBody) thead th{touch-action:none;user-select:none;position:relative;cursor:grab;outline:2px dashed #30d7c1;outline-offset:-3px}'
       + 'body.mrp-vedit #visitsTableBody td:nth-child(6)>*:not(.note-save),body.mrp-vedit #todayTableBody td:nth-child(6)>*:not(.note-save),body.mrp-vedit #yesterdayTableBody td:nth-child(6)>*:not(.note-save){outline:2px dashed #7eb4fb;outline-offset:1px;cursor:grab}'
@@ -12881,7 +13028,7 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
       tries++;
       if (typeof dbHandle !== 'undefined' && dbHandle) {
         clearInterval(t);
-        try { dbHandle.doc(PATH).get().then(function (d) { if (d && d.exists && !editing) { var x = d.data(); if (x && x.data) { try { var p = JSON.parse(x.data); if (p && p.order) { localStorage.setItem(KEY, x.data); L = p; apply(); } } catch (e) {} } } }); } catch (e) {}
+        try { dbHandle.doc(PATH).get().then(function (d) { if (d && d.exists && !editing) { var x = d.data(); if (x && x.data) { try { var p = JSON.parse(x.data); if (p && p.order) { window.__mrpUiStorage.setItem(KEY, x.data); L = p; apply(); } } catch (e) {} } } }); } catch (e) {}
       } else if (tries > 40) clearInterval(t);
     }, 500);
   }
@@ -12898,8 +13045,8 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
   }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function dismissKey() { try { return 'mrp_rb_' + todayString; } catch (e) { return 'mrp_rb'; } }
-  function dismissed() { try { return localStorage.getItem(dismissKey()) === '1'; } catch (e) { return false; } }
-  function setDismissed() { try { localStorage.setItem(dismissKey(), '1'); } catch (e) {} }
+  function dismissed() { try { return window.__mrpUiStorage.getItem(dismissKey()) === '1'; } catch (e) { return false; } }
+  function setDismissed() { try { window.__mrpUiStorage.setItem(dismissKey(), '1'); } catch (e) {} }
 
   window.dismissRouteBanner = function () { var b = document.getElementById('routeBanner'); if (b) b.remove(); setDismissed(); };
   window.closeTodayRoute = function () { var m = document.getElementById('todayRouteModal'); if (m) m.remove(); };
@@ -12928,8 +13075,8 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
 
   function chiHour() { try { var p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()); for (var i = 0; i < p.length; i++) if (p[i].type === 'hour') return Number(p[i].value); } catch (e) {} return new Date().getHours(); }
   function seenKey() { try { return 'mrp_rbs_' + todayString; } catch (e) { return 'mrp_rbs'; } }
-  function seen() { try { return localStorage.getItem(seenKey()) === '1'; } catch (e) { return false; } }
-  window.markRouteSeen = function () { try { localStorage.setItem(seenKey(), '1'); } catch (e) {} var b = document.getElementById('routeBanner'); if (b) b.classList.remove('mrpBlink'); };
+  function seen() { try { return window.__mrpUiStorage.getItem(seenKey()) === '1'; } catch (e) { return false; } }
+  window.markRouteSeen = function () { try { window.__mrpUiStorage.setItem(seenKey(), '1'); } catch (e) {} var b = document.getElementById('routeBanner'); if (b) b.classList.remove('mrpBlink'); };
   if (!document.getElementById('mrpBannerCss')) {
     var st = document.createElement('style'); st.id = 'mrpBannerCss';
     st.textContent = '@keyframes mrpNeonG{0%,100%{border-color:#00ffdd;box-shadow:0 0 8px 2px #00ffdd,0 0 28px 8px rgba(0,255,221,.65),inset 0 0 14px rgba(0,255,221,.55)}50%{border-color:#064d44;box-shadow:0 0 2px 0 #064d44,0 0 6px 1px rgba(0,255,221,.15),inset 0 0 2px rgba(0,255,221,.1)}}@keyframes mrpNeonR{0%,100%{border-color:#ff2bd6;box-shadow:0 0 8px 2px #ff2bd6,0 0 28px 8px rgba(255,43,214,.65),inset 0 0 14px rgba(255,43,214,.55)}50%{border-color:#4d0640;box-shadow:0 0 2px 0 #4d0640,0 0 6px 1px rgba(255,43,214,.15),inset 0 0 2px rgba(255,43,214,.1)}}#routeBanner.mrpBlink.mrpG{animation:mrpNeonG .9s ease-in-out infinite}#routeBanner.mrpBlink.mrpR{animation:mrpNeonR .9s ease-in-out infinite}';
@@ -12993,7 +13140,7 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
       var list = routeAll().filter(isOnRoute);
       var sum = { date: todayString, count: list.length, first: list.length ? routeName(list[0]) : '' };
       var key = JSON.stringify(sum);
-      if (key === lastSum || typeof dbHandle === 'undefined' || !dbHandle) return;
+      if (window.__mrpViewAs || key === lastSum || typeof dbHandle === 'undefined' || !dbHandle) return;
       if (window.__mrpRole && window.__mrpRole !== 'owner' && window.__mrpRole !== 'admin') return; // only the Owner/Admin copy feeds the 8 AM notification; team members' saves of it would be refused
       lastSum = key; sum.at = new Date().toISOString();
       dbHandle.doc('meta/routeToday').set(sum);
@@ -13144,7 +13291,7 @@ html.mrp-introing body > *:not(#mrpIntro){visibility:hidden !important}
 </style>
 <script>
 (function () {
-  try { if (localStorage.getItem('mrp_intro_off') === '1' && location.hash !== '#intro') return; } catch (e) {}
+  try { if (window.__mrpUiStorage.getItem('mrp_intro_off') === '1' && location.hash !== '#intro') return; } catch (e) {}
   var START = 0;   /* intro-end.mp4 is the original movie from the logo build onward, with the narration moved to after the logo is complete */
   var PRE = 7.0;     /* seconds of map, pins, neon route and camera run before the movie */
   var IW = 1672, IH = 941, K = window.__MRP_K || .75;
@@ -13293,8 +13440,8 @@ html.mrp-introing body > *:not(#mrpIntro){visibility:hidden !important}
 })();
 </script>
 <script>
-function renderIntroToggle() { var b = document.getElementById('introToggleBtn'); if (!b) return; var off = false; try { off = localStorage.getItem('mrp_intro_off') === '1'; } catch (e) {} b.textContent = off ? 'Off' : 'On'; b.className = 'shrink-0 px-3 py-1.5 text-xs font-black rounded-xl border transition ' + (off ? 'text-slate-300 bg-slate-800 border-slate-600' : 'text-white bg-emerald-600 border-emerald-400'); }
-function toggleIntroSetting() { var off = false; try { off = localStorage.getItem('mrp_intro_off') === '1'; localStorage.setItem('mrp_intro_off', off ? '0' : '1'); } catch (e) {} renderIntroToggle(); }
+function renderIntroToggle() { var b = document.getElementById('introToggleBtn'); if (!b) return; var off = false; try { off = window.__mrpUiStorage.getItem('mrp_intro_off') === '1'; } catch (e) {} b.textContent = off ? 'Off' : 'On'; b.className = 'shrink-0 px-3 py-1.5 text-xs font-black rounded-xl border transition ' + (off ? 'text-slate-300 bg-slate-800 border-slate-600' : 'text-white bg-emerald-600 border-emerald-400'); }
+function toggleIntroSetting() { var off = false; try { off = window.__mrpUiStorage.getItem('mrp_intro_off') === '1'; window.__mrpUiStorage.setItem('mrp_intro_off', off ? '0' : '1'); } catch (e) {} renderIntroToggle(); }
 renderIntroToggle();
 document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('[onclick*="openSettings"]')) setTimeout(renderIntroToggle, 50); }, true);
 </script>
@@ -13464,8 +13611,8 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   function apply(on){var c=document.getElementById('vibrantReportCanvas');if(c)c.classList.toggle('rs-dark',on);
     var t=document.getElementById('reportThemeText'),i=document.getElementById('reportThemeIcon');
     if(t)t.textContent=on?'Light mode':'Dark mode';if(i)i.textContent=on?'\u2600\uFE0F':'\uD83C\uDF19';}
-  window.toggleReportDark=function(){var c=document.getElementById('vibrantReportCanvas');var on=!(c&&c.classList.contains('rs-dark'));apply(on);try{localStorage.setItem('mrp_report_dark',on?'1':'0')}catch(e){}};
-  var saved=false;try{saved=localStorage.getItem('mrp_report_dark')==='1'}catch(e){}
+  window.toggleReportDark=function(){var c=document.getElementById('vibrantReportCanvas');var on=!(c&&c.classList.contains('rs-dark'));apply(on);try{window.__mrpUiStorage.setItem('mrp_report_dark',on?'1':'0')}catch(e){}};
+  var saved=false;try{saved=window.__mrpUiStorage.getItem('mrp_report_dark')==='1'}catch(e){}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){apply(saved)});else apply(saved);
 })();
 </script>
@@ -13572,6 +13719,16 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     return d.toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT';
   }
   function na(v) { v = v == null ? '' : String(v).trim(); return v ? esc(v) : 'Not available'; }
+  function viewButton(m) {
+    if (window.__mrpRole !== 'owner' || window.__mrpViewAs || m.member === window.__mrpUid) return '';
+    return '<button type="button" class="tm-view" data-view-as="' + esc(m.member) + '">View As User</button>';
+  }
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-view-as]');
+    if (!button || !window.__mrpStartViewAs) return;
+    var feedback = document.getElementById('mrpTeamMsg');
+    if (feedback) window.__mrpStartViewAs(button.dataset.viewAs, button, feedback);
+  });
   window.mrpTeamRows = [];
   window.mrpTeamLoad = async function () {
     var box = document.getElementById('mrpTeamList'); if (!box || !window.__mrpRpc) return;
@@ -13590,7 +13747,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
           '<select aria-label="Role" onchange="mrpTeamSetRole(\'' + id + '\', this.value)" class="text-xs bg-slate-900 border border-slate-600 rounded-lg text-white">' +
           Object.keys(NAMES).map(function (k) { return '<option value="' + k + '"' + (k === m.role ? ' selected' : '') + '>' + NAMES[k] + '</option>'; }).join('') + '</select>' +
           '<button type="button" class="tm-rm" onclick="mrpTeamRemove(\'' + id + '\')">Remove</button>' +
-          '<div class="tm-meta"><span><b>Name:</b> ' + na(nm) + '</span><span><b>Email:</b> ' + na(m.email) + '</span><span><b>Phone:</b> ' + na(m.phone) + '</span><span><b>Last login:</b> ' + when(m.last_login || m.last_sign_in_at) + '</span></div></div>';
+          '<div class="tm-meta"><span><b>Name:</b> ' + na(nm) + '</span><span><b>Email:</b> ' + na(m.email) + '</span><span><b>Phone:</b> ' + na(m.phone) + '</span><span><b>Last login:</b> ' + when(m.last_login || m.last_sign_in_at) + '</span>' + viewButton(m) + '</div></div>';
       }).join('');
     } catch (e) { box.innerHTML = '<div class="p-3 text-xs" style="color:#fda4af">' + esc(fail(e)) + '</div>'; }
   };
@@ -13610,7 +13767,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
         '<select aria-label="Role" onchange="mrpTeamSetRole(\'' + id + '\', this.value)" class="' + SEL + '">' + Object.keys(NAMES).map(function (k) { return '<option value="' + k + '"' + (k === m.role ? ' selected' : '') + '>' + NAMES[k] + '</option>'; }).join('') + '</select>' +
         '<button type="button" class="tm-rm" onclick="mrpTeamRemove(\'' + id + '\')">Remove</button>' +
         '<div class="tm-meta"><span><b>Email:</b> ' + na(m.email) + '</span><span><b>Initials:</b> ' + na(m.initials) + '</span><span><b>Identity:</b> ' + (m.confirmed ? 'Confirmed by the person' : '<span style="color:#fcd34d">Not confirmed yet</span>') + '</span></div>' +
-        '<div class="tm-meta" style="align-items:center;gap:6px 10px"><input data-n="' + id + '" aria-label="Full name" placeholder="Full name" value="' + esc(nm) + '" class="' + INP + '" style="width:170px"><input data-i="' + id + '" aria-label="Initials" maxlength="4" placeholder="Initials" value="' + esc(m.initials || '') + '" class="' + INP + '" style="width:80px;text-transform:uppercase"><button type="button" onclick="mrpTeamSaveProfile(\'' + id + '\')" class="px-3 py-1 text-xs font-bold text-white bg-slate-800 border border-slate-600 rounded-lg" style="min-width:0!important;height:28px!important;padding:0 10px!important">Save name</button>' + mgr + '</div></div>';
+        '<div class="tm-meta" style="align-items:center;gap:6px 10px"><input data-n="' + id + '" aria-label="Full name" placeholder="Full name" value="' + esc(nm) + '" class="' + INP + '" style="width:170px"><input data-i="' + id + '" aria-label="Initials" maxlength="4" placeholder="Initials" value="' + esc(m.initials || '') + '" class="' + INP + '" style="width:80px;text-transform:uppercase"><button type="button" onclick="mrpTeamSaveProfile(\'' + id + '\')" class="px-3 py-1 text-xs font-bold text-white bg-slate-800 border border-slate-600 rounded-lg" style="min-width:0!important;height:28px!important;padding:0 10px!important">Save name</button>' + mgr + viewButton(m) + '</div></div>';
     }).join('');
   }
   window.mrpTeamSaveProfile = async function (id) {
@@ -13707,7 +13864,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   window.mrpFileNoState = 'idle';
   window.mrpEnsureFileNos = async function () {
     if (busy || Date.now() < blockedUntil) return;
-    if (!window.__mrpRpc || !window.__mrpRole || window.__mrpViewOnly) return;
+    if (!window.__mrpRpc || !window.__mrpRole || window.__mrpViewOnly || window.__mrpViewAs) return;
     if (window.__mrpRole !== 'owner' && window.__mrpRole !== 'admin') return;   /* v2: only the Owner/Admin screen back-fills old numbers; new visits are numbered by the database when saved */
     var need = []; try { need = visits.filter(function (v) { return v && v.id && !v.fileNo; }); } catch (e) { return; }
     if (!need.length) return;
@@ -13779,8 +13936,19 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   }
   async function load() {
     if (!window.__mrpRpc || !window.__mrpTable || !window.__mrpUid) return;
-    me = window.__mrpUid; err = '';
+    me = window.__mrpViewAs ? window.__mrpViewAs.member : window.__mrpUid; err = '';
     try {
+      if (window.__mrpViewAsRead) {
+        var preview = await window.__mrpViewAsRead('messages');
+        if (preview.error) throw preview.error;
+        people = preview.data.people;
+        cmembers = preview.data.members;
+        convs = preview.data.conversations;
+        msgs = preview.data.messages;
+        loaded = true;
+        badge();
+        return;
+      }
       var p = await window.__mrpRpc('mrp_msg_people'); if (p.error) throw p.error; people = p.data || [];
       var cm = await db('mrp_conv_members').select('conv_id,user_id,last_read_at,history_from'); if (cm.error) throw cm.error; cmembers = cm.data || [];
       var cv = await db('mrp_conversations').select('id,kind,title,created_at,visit_path'); if (cv.error) throw cv.error; convs = cv.data || [];
@@ -13831,7 +13999,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   window.mrpMsgSearch = function (q) { convQ = String(q || '').trim(); var l = document.getElementById('mrpConvList'); if (l) l.innerHTML = listHtml(); };
   function render() {
     var c = convs.find(function (x) { return x.id === openId; });
-    shell(head('Messages', '<button type="button" onclick="mrpMsgNew()" style="' + BTN2 + '">New Message</button>')
+    shell(head('Messages', window.__mrpViewAs ? '' : '<button type="button" onclick="mrpMsgNew()" style="' + BTN2 + '">New Message</button>')
       + '<div class="mm-body' + (c ? ' mm-has' : '') + '" style="display:flex;flex:1;min-height:0"><div class="mm-left" style="width:260px;max-width:38%;border-right:1px solid #1e293b;display:flex;flex-direction:column;min-height:0"><div style="padding:8px"><input id="mrpConvQ" type="search" autocomplete="off" value="' + esc(convQ) + '" placeholder="Search conversations" oninput="mrpMsgSearch(this.value)" style="width:100%;padding:8px 10px;border-radius:10px;background:#0f172a;border:1px solid #475569;color:#fff;font-size:13px"></div><div id="mrpConvList" style="flex:1;overflow-y:auto">' + listHtml() + '</div></div>'
       + '<div class="mm-right" style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0">' + (c ? thread(c) : '<div style="padding:16px;color:#94a3b8">Choose a conversation, or tap New Message.</div>') + '</div></div>');
     var th = document.getElementById('mrpMsgThread'); if (th) th.scrollTop = th.scrollHeight;
@@ -13868,6 +14036,10 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
         + (attached ? '<div style="font-size:18px;font-weight:800;line-height:1.45;padding:2px 0 12px;color:#fff;overflow-wrap:anywhere">'+esc(body)+'</div><div style="border-top:1px solid rgba(255,255,255,.3);padding-top:9px;white-space:normal"><div style="font-size:11px;font-weight:600;color:#e0f2fe">Attached visit file</div>'+msgVisitCard(x.visit_no,c.id,path)+'</div>' : esc(x.body)) + '</div></div>';
     }).join('') || '<div style="color:#94a3b8">No messages yet. Say hello below.</div>';
     var who = c.kind === 'group' ? '<div style="font-size:11px;color:#94a3b8;padding:0 14px 6px">Group: ' + mem.map(function (m) { return esc(nm(m.user_id)); }).join(', ') + ' &middot; <button type="button" onclick="mrpMsgAdd(\'' + c.id + '\')" style="color:#5eead4;font-weight:800;text-decoration:underline">Add person</button></div>' : '<div style="font-size:11px;color:#94a3b8;padding:0 14px 6px">Private conversation. Only you and ' + esc(convTitle(c)) + ' can see it.</div>';
+    if (window.__mrpViewAs) {
+      return '<div style="padding:10px 14px;font-weight:900"><button type="button" class="mm-back" onclick="mrpMsgBack()" style="' + BTN + '">&larr; Back</button> ' + esc(convTitle(c)) + '</div>'
+        + '<div id="mrpMsgThread" style="flex:1;overflow-y:auto;padding:8px 14px">' + rows + '</div>';
+    }
     return '<div style="padding:10px 14px 4px;font-weight:900;color:#fff;display:flex;align-items:center;gap:8px"><button type="button" class="mm-back" onclick="mrpMsgBack()" style="' + BTN + '">&larr; Back</button><span>' + esc(convTitle(c)) + '</span></div>' + who
       + '<div id="mrpMsgThread" style="flex:1;overflow-y:auto;padding:8px 14px">' + rows + '</div>'
       + '<div style="border-top:1px solid #1e293b;padding:8px 14px"><div id="mrpMsgLinkRow" style="margin-bottom:6px">' + linkRow() + '</div>'
@@ -13880,7 +14052,8 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   }
   window.mrpMsgPick = async function (id) {
     openId = id; var cm = cmembers.find(function (m) { return m.conv_id === id && m.user_id === me; });
-    if (cm) { openedMark[id] = cm.last_read_at; cm.last_read_at = new Date().toISOString(); try { await db('mrp_conv_members').update({ last_read_at: cm.last_read_at }).eq('conv_id', id).eq('user_id', me); } catch (e) {} }
+    if (cm) { openedMark[id] = cm.last_read_at; }
+    if (cm && !window.__mrpViewAs) { cm.last_read_at = new Date().toISOString(); try { await db('mrp_conv_members').update({ last_read_at: cm.last_read_at }).eq('conv_id', id).eq('user_id', me); } catch (e) {} }
     badge(); render();
   };
   window.mrpMsgUnlink = function () { linked = null; document.getElementById('mrpMsgLinkRow').innerHTML = linkRow(); };
@@ -13896,6 +14069,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   };
   window.mrpMsgLinkSet = function (n) { linked = n; document.getElementById('mrpMsgLinkRow').innerHTML = linkRow(); };
   window.mrpMsgSend = async function (cid) {
+    if (window.__mrpViewAs) return;
     var t = document.getElementById('mrpMsgText'), btn = document.getElementById('mrpMsgSendBtn'), er = document.getElementById('mrpMsgErr'), body = (t.value || '').trim(); if (!body) return;
     btn.disabled = true; btn.textContent = 'Sending...'; er.textContent = '';
     var r;
@@ -13907,6 +14081,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   function alert_(m) { var th = document.getElementById('mrpMsgThread'); if (th) th.insertAdjacentHTML('beforeend', '<div style="color:#fda4af;font-size:12px">' + esc(m) + '</div>'); }
   /* New message: one person = private chat; several = choose separate private messages or one group */
   window.mrpMsgNew = async function (preId) {
+    if (window.__mrpViewAs) return;
     if (!loaded) { await load(); if (err) { shell(head('New Message') + '<div style="padding:16px;color:#fcd34d">' + esc(err) + '</div>'); return; } }
     var list = people.filter(function (p) { return p.uid !== me; });
     shell(head('New Message')
@@ -13970,7 +14145,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
       + '<div><b style="color:#94a3b8">Last login:</b> ' + (ll ? esc(ct(ll)) + ' CT' : 'Not available') + '</div>'
       + '<div style="margin-top:12px"><button type="button" onclick="mrpMsgNew(\'' + esc(uid) + '\')" style="' + BTN2 + '">Start a conversation</button></div></div>');
   };
-  window.mrpMsgPoll = async function () { if (!window.__mrpRole) return; await load(); var ov = document.getElementById('mrpMsg'); if (ov && !err && openId && document.getElementById('mrpMsgThread') && !document.getElementById('mrpMsgText').value) render(); };
+  window.mrpMsgPoll = async function () { if (!window.__mrpRole) return; await load(); var ov = document.getElementById('mrpMsg'); if (ov && !err && openId && document.getElementById('mrpMsgThread') && !document.getElementById('mrpMsgText')?.value) render(); };
   setInterval(function () { if (window.__mrpUid) mrpMsgPoll(); }, 20000);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && window.__mrpUid) mrpMsgPoll(); });
   setTimeout(function () { if (window.__mrpUid) mrpMsgPoll(); else badge(); }, 7000);
@@ -14134,8 +14309,8 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   function addrOf(v) { return String(v.streetAddress || '').replace(/dispatch/ig, ' ').replace(/\s+/g, ' ').trim(); }
   function same(a, b) { return String(a || '').toLowerCase().replace(/\s+/g, ' ').trim() === String(b || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
   function lsKey() { return 'mrp_rc_' + today(); }
-  function lsGet() { try { return JSON.parse(localStorage.getItem(lsKey()) || '{}'); } catch (e) { return {}; } }
-  function lsPut(o) { try { localStorage.setItem(lsKey(), JSON.stringify(o)); } catch (e) {} }
+  function lsGet() { try { return JSON.parse(window.__mrpUiStorage.getItem(lsKey()) || '{}'); } catch (e) { return {}; } }
+  function lsPut(o) { try { window.__mrpUiStorage.setItem(lsKey(), JSON.stringify(o)); } catch (e) {} }
 
   /* what do we know about one stop right now */
   function state(v) {
@@ -14156,7 +14331,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     Object.keys(mine).forEach(function (p) { results[p] = mine[p]; });
     try {
       if (window.__mrpTable) {
-        var r = await window.__mrpTable('mrp_route_checks').select('visit_path,level,reasons,address,reviewed_at,reviewed_by').eq('check_date', today());
+        var r = window.__mrpViewAsRead ? await window.__mrpViewAsRead('route_checks', today()) : await window.__mrpTable('mrp_route_checks').select('visit_path,level,reasons,address,reviewed_at,reviewed_by').eq('check_date', today());
         if (!r.error && r.data) {
           localOnly = false; var server = {};
           r.data.forEach(function (x) { server[x.visit_path] = { level: x.level, reasons: x.reasons || [], address: x.address, reviewedAt: x.reviewed_at, reviewedBy: x.reviewed_by }; });
@@ -14371,7 +14546,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   function draw() {
     var m = document.getElementById('todayRouteModal'); if (!m) return;
     var box = m.querySelector('div[style*="overflow:auto"]'); if (!box) return;
-    var list = stops(), me = window.__mrpUid;
+    var list = stops(), me = window.__mrpViewAs?.member || window.__mrpUid;
     Array.prototype.forEach.call(m.querySelectorAll('[data-asg]'), function (e) { e.remove(); });
     Array.prototype.forEach.call(m.querySelectorAll('[data-asgbar]'), function (e) { e.remove(); });
     Array.prototype.forEach.call(box.children, function (row, i) {
@@ -14410,7 +14585,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     document.body.appendChild(m); drawAll(); if (personId) { var w = document.getElementById('asgAllWho'); if (w && Array.from(w.options).some(function(o){return o.value===personId;})) w.value=personId; }
   };
   function listAll() {
-    var q = all.q.trim().toLowerCase(), me = window.__mrpUid;
+    var q = all.q.trim().toLowerCase(), me = window.__mrpViewAs?.member || window.__mrpUid;
     return routeAll().filter(function (v) {
       if (!mgrScope(v)) return false;
       if (all.f === 'un' && v.assignedTo) return false;
@@ -14705,8 +14880,8 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   var IDS = ['topSearch', 'searchInput', 'fireSearch', 'waterSearch', 'pcwSearch', 'repSearch'], panel = null, cur = null;
   function hide() { if (panel) { panel.remove(); panel = null; } }
   function historyKey() { return window.__mrpUid ? 'mrp.recentFiles.v1.' + window.__mrpUid : null; }
-  function readRecent() { try { var k=historyKey(), a=k?JSON.parse(localStorage.getItem(k)||'[]'):[]; return Array.isArray(a)?a:[]; } catch(e){return [];} }
-  function writeRecent(a) { try { var k=historyKey(); if(k)localStorage.setItem(k,JSON.stringify(a.slice(0,10))); } catch(e){} }
+  function readRecent() { try { var k=historyKey(), a=k?JSON.parse(window.__mrpUiStorage.getItem(k)||'[]'):[]; return Array.isArray(a)?a:[]; } catch(e){return [];} }
+  function writeRecent(a) { try { var k=historyKey(); if(k)window.__mrpUiStorage.setItem(k,JSON.stringify(a.slice(0,10))); } catch(e){} }
   window.mrpRememberOpenedFile = function(k,id) {
     hide();
     if (!historyKey() || !everything().some(function(x){return x.k===k && String(x.v.id)===String(id);})) return;
@@ -14911,7 +15086,11 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   /* ---------- the file's own conversation ---------- */
   window.mrpFileChat = async function (id) {
     var v = recs().find(function (x) { return x.id === id; }); if (!v) return;
-    var r = await tbl('mrp_conversations').select('id,visit_path,kind').eq('visit_path', pathOf(v));
+    var r;
+    if (window.__mrpViewAsRead) {
+      var preview = await window.__mrpViewAsRead('messages');
+      r = { data: preview.data?.conversations.filter(function (c) { return c.visit_path === pathOf(v); }) };
+    } else r = await tbl('mrp_conversations').select('id,visit_path,kind').eq('visit_path', pathOf(v));
     var c = r && r.data && r.data[0];
     if (c && window.mrpMsgOpen) { try { closeDetail(true); } catch (e) {} window.mrpMsgOpen(c.id); }
     else toast(canAssign() ? 'No conversation yet. It starts the first time the file is assigned.' : 'No conversation for this file yet.');
@@ -14927,8 +15106,16 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     if (busyAct || !window.__mrpUid || !window.__mrpTable || !window.__mrpRole) return; busyAct = true;
     try {
       if (!loadedP) await loadPeople();
-      var a = await tbl('mrp_assignments').select('*').eq('assigned_to', window.__mrpUid);
-      var n = await tbl('mrp_notifications').select('*').eq('user_id', window.__mrpUid);
+      var a, n;
+      if (window.__mrpViewAsRead) {
+        var inbox = await window.__mrpViewAsRead('inbox');
+        if (inbox.error) throw inbox.error;
+        a = { data: inbox.data.assignments };
+        n = { data: inbox.data.notifications };
+      } else {
+        a = await tbl('mrp_assignments').select('*').eq('assigned_to', window.__mrpUid);
+        n = await tbl('mrp_notifications').select('*').eq('user_id', window.__mrpUid);
+      }
       act.open = ((a && a.data) || []).filter(function (x) { return x.status === 'open'; }).sort(function (x, y) { return String(y.created_at).localeCompare(String(x.created_at)); });
       act.upd = ((n && n.data) || []).filter(function (x) { return x.kind === 'assignment_response' && !x.read_at; }).sort(function (x, y) { return String(y.created_at).localeCompare(String(x.created_at)); });
       if (lastOpenCount !== null && act.open.length > lastOpenCount) toast('ACTION REQUIRED: you have a new assigned file.');
@@ -14961,8 +15148,9 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     b.innerHTML = h;
   }
   window.mrpActOpenFile = function (id) { try { detailOrigin = 'home'; openDetail('visit', id); } catch (e) { toast('Could not open the file.'); } };
-  window.mrpActDismiss = async function (nid) { await rpc('mrp_notifications_read', { p_ids: [nid] }); act.upd = act.upd.filter(function (x) { return x.id !== nid; }); drawAct(); };
+  window.mrpActDismiss = async function (nid) { if (window.__mrpViewAs) return; await rpc('mrp_notifications_read', { p_ids: [nid] }); act.upd = act.upd.filter(function (x) { return x.id !== nid; }); drawAct(); };
   window.mrpActRespond = function (aid, result) {
+    if (window.__mrpViewAs) return;
     var f = $('actForm' + aid); if (!f) return;
     var done = result === 'completed';
     f.innerHTML = '<label class="act-lbl">' + (done ? 'What did you do? (required)' : 'Why can this not be completed? (required)') + '</label><textarea id="actNote' + esc(aid) + '" rows="3" maxlength="4000" placeholder="' + (done ? 'Example: Photos taken and uploaded, spoke with the manager.' : 'Example: Gate locked and nobody on site. Will retry tomorrow.') + '"></textarea><div class="act-err" id="actErr' + esc(aid) + '"></div>'
@@ -14970,6 +15158,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     var t = $('actNote' + aid); if (t) t.focus();
   };
   window.mrpActSubmit = async function (aid, result) {
+    if (window.__mrpViewAs) return;
     var t = $('actNote' + aid), er = $('actErr' + aid), note = t ? t.value.trim() : '';
     if (note.length < 3) { if (er) er.textContent = 'Please write a short note first. It is saved on the file with your name, the date and the time.'; return; }
     var a = act.open.find(function (x) { return x.id === aid; });
