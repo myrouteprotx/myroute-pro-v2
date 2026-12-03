@@ -1518,6 +1518,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
       #hdrActions > #mrpMsgHdrBtn .mm-lbl { display: none; }
       #hdrActions > #syncBadge { position: static !important; transform: none !important; padding: 0 4px !important; flex: none; pointer-events: auto !important; }
     }
+    @media screen and (min-width: 900px) and (pointer: fine) { #mrpMsg > div { zoom: 1.25; max-width: min(880px, calc((100vw - 24px) / 1.25)) !important; height: min(640px, calc((100vh - 24px) / 1.25)) !important; } #mrpReqDialog > section { zoom: 1.25; max-width: min(650px, calc((100vw - 24px) / 1.25)) !important; max-height: calc((100vh - 24px) / 1.25) !important; } }
     @media screen and (max-width: 560px) { #mrpMsg > div { max-width: none !important; width: 100% !important; height: 100% !important; border-radius: 0 !important; } #mrpMsg { padding: 0 !important; } .mm-left { width: 100% !important; max-width: none !important; border-right: 0 !important; } .mm-has .mm-left { display: none !important; } .mm-body:not(.mm-has) .mm-right { display: none !important; } }
     @media screen and (min-width: 561px) { .mm-back { display: none !important; } }
     /* Text and boxes 3% larger across the app */
