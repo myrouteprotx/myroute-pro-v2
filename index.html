@@ -3657,12 +3657,12 @@ Add New Stop
               <select id="mrpTeamRole" class="text-xs px-2 py-2 bg-slate-900 border border-slate-600 rounded-xl text-white">
                 <option value="viewer">Viewer</option><option value="user">User</option><option value="manager">Manager</option><option value="admin">Administrator</option>
               </select></div>
-            <div class="team-f"><button type="button" onclick="mrpMsgNew()" class="px-3 py-1.5 text-xs font-bold text-white bg-slate-800 border border-slate-600 rounded-xl">New Message</button></div>
-            <div class="team-f"><button type="button" onclick="mrpTeamAdd()" class="px-3 py-1.5 text-xs font-bold text-white bg-blue-700 hover:bg-blue-600 border border-blue-400 rounded-xl transition">Invite person</button></div>
+            
+            <div class="team-f"><button type="button" onclick="mrpTeamAdd()" class="px-3 py-1.5 text-xs font-bold text-white bg-blue-700 hover:bg-blue-600 border border-blue-400 rounded-xl transition">Invite Person</button></div>
           </div>
           <p id="mrpTeamMsg" class="text-xs text-slate-300 font-semibold min-h-[1rem] mb-1"></p>
           <p id="mrpTeamNote"></p>
-          <div class="mb-2"><button type="button" id="asgTeamBtn" onclick="mrpAsgOpenAll()" class="px-3 py-1.5 text-xs font-bold text-white bg-slate-800 border border-slate-600 rounded-xl">Assign properties</button></div>
+          
           <div id="mrpTeamList" class="rounded-xl border border-slate-700 bg-slate-900/70 overflow-hidden"></div>
         </div>
 
@@ -14314,7 +14314,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   var all = { q: '', f: 'all', sel: {} }, myTeamIds = {};
   function kindOf(v) { var h = function (a) { try { return a.some(function (x) { return x.id === v.id; }); } catch (e) { return false; } }; return h(visits) ? 'Visit' : h(fires) ? 'Fire' : h(waters) ? 'Water' : h(pcws) ? 'Lead' : 'Visit'; }
   function mgrScope(v) { return true; }   /* v2: Owner, Admin and Manager see every file; who a Manager may assign TO is still limited to themselves and their own people (the database enforces it) */
-  window.mrpAsgOpenAll = async function () {
+  window.mrpAsgOpenAll = async function (personId) {
     if (!canAssign()) return;
     if (!loaded) await load();
     myTeamIds = {}; mine.forEach(function (p) { myTeamIds[p.id] = 1; });
@@ -14323,7 +14323,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     m = document.createElement('div'); m.id = 'asgAllModal';
     m.setAttribute('style', 'position:fixed;inset:0;z-index:102;background:rgba(2,6,23,.82);display:flex;align-items:center;justify-content:center;padding:16px');
     m.onclick = function (e) { if (e.target === m) m.remove(); };
-    document.body.appendChild(m); drawAll();
+    document.body.appendChild(m); drawAll(); if (personId) { var w = document.getElementById('asgAllWho'); if (w && Array.from(w.options).some(function(o){return o.value===personId;})) w.value=personId; }
   };
   function listAll() {
     var q = all.q.trim().toLowerCase(), me = window.__mrpUid;
@@ -14801,17 +14801,17 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     m.onclick = function (e) { if (e.target === m) { m.remove(); teamOpenId = null; } };
     m.innerHTML = '<div style="width:100%;max-width:640px;max-height:92vh;display:flex;flex-direction:column;background:#0f172a;color:#fff;border:2px solid #475569;border-radius:20px;padding:18px;font-family:system-ui">'
       + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div style="font:900 18px system-ui">' + esc(p.name || rows.email || 'Team member') + ' <span class="ini ini-a">' + esc(p.ini || '') + '</span></div><div style="font-size:12px;color:#94a3b8">' + esc({ owner: 'Owner', admin: 'Administrator', manager: 'Manager', user: 'User', viewer: 'Viewer' }[rows.role || p.role] || (rows.role || p.role || '')) + (rows.email || p.email ? ' &middot; ' + esc(rows.email || p.email) : '') + '</div></div><button type="button" aria-label="Close" onclick="document.getElementById(\'mrpPersonPanel\').remove()" style="background:none;border:0;color:#fff;font-size:26px;cursor:pointer">&times;</button></div>'
-      + '<div style="font:900 13px system-ui;margin:14px 0 4px;text-transform:uppercase;letter-spacing:.05em;color:#7dd3fc">Assigned files (' + list.length + ')</div><div style="overflow:auto;flex:1;min-height:60px">' + body + '</div>'
-      + '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="as-btn big" onclick="document.getElementById(\'mrpPersonPanel\').remove();mrpMsgNew(\'' + esc(id) + '\')">Send a message</button>' + (canAssign() ? '<button type="button" class="as-btn big alt" onclick="mrpPersonAssignMore(\'' + esc(id) + '\')">Assign a file to ' + esc((p.name || 'them').split(' ')[0]) + '</button>' : '') + '</div></div>';
+      + '<div style="font:900 13px system-ui;margin:14px 0 4px;text-transform:uppercase;letter-spacing:.05em;color:#7dd3fc">Assigned Properties (' + list.length + ')</div><div style="overflow:auto;flex:1;min-height:60px">' + body + '</div>'
+      + '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="as-btn big" onclick="document.getElementById(\'mrpPersonPanel\').remove();mrpMsgNew(\'' + esc(id) + '\')">Send a message</button>' + (canAssign() ? '<button type="button" class="as-btn big alt" onclick="mrpPersonAssignMore(\'' + esc(id) + '\')">Assign properties to ' + esc((p.name || 'them').split(' ')[0]) + '</button>' : '') + '</div></div>';
     document.body.appendChild(m);
   };
   window.mrpPersonOpen = function (vid) { var m = $('mrpPersonPanel'); if (m) m.remove(); try { var s = $('mrpSettings'); } catch (e) {} try { closeSettings(); } catch (e) {} window.mrpActOpenFile(vid); };
-  window.mrpPersonAssignMore = function (id) { var m = $('mrpPersonPanel'); if (m) m.remove(); if (window.mrpAsgOpenAll) window.mrpAsgOpenAll(); };
+  window.mrpPersonAssignMore = function (id) { var m = $('mrpPersonPanel'); if (m) m.remove(); if (window.mrpAsgOpenAll) window.mrpAsgOpenAll(id); };
   function teamBadges() {
     Array.prototype.forEach.call(document.querySelectorAll('#mrpTeamList .tm-row[data-tm]'), function (row) {
-      var id = row.getAttribute('data-tm'), n = filesOf(id).length, b = row.querySelector('.tm-count');
-      if (!b) { var nb = row.querySelector('.tm-name'); if (!nb) return; b = document.createElement('span'); b.className = 'tm-count'; nb.insertAdjacentElement('afterend', b); }
-      b.textContent = n + ' assigned file' + (n === 1 ? '' : 's'); b.onclick = function () { window.mrpTeamPerson(id); };
+      var id = row.getAttribute('data-tm'), n = filesOf(id).length, b = row.querySelector('.tm-count'); var name = row.querySelector('.tm-name'), member = (window.mrpTeamRows || []).find(function(p){return p.member===id;}); if(name && member && !name.querySelector('.tm-role-label')) { var roleLabel=document.createElement('span'); roleLabel.className='tm-role-label'; roleLabel.style.cssText='margin-left:6px;font-size:11px;font-weight:600;opacity:.8'; roleLabel.textContent=' · '+({admin:'Administrator',manager:'Manager',user:'User',viewer:'Viewer'}[member.role] || member.role); name.appendChild(roleLabel); }
+      if (!b) { var nb = row.querySelector('.tm-name'); if (!nb) return; b = document.createElement('button'); b.type = 'button'; b.className = 'tm-count'; nb.insertAdjacentElement('afterend', b); }
+      b.textContent = 'Assigned Properties (' + n + ')'; b.title = filesOf(id).slice(0,20).map(nameOfRec).join('\n') || 'No assigned properties'; b.onclick = function () { window.mrpTeamPerson(id); };
     });
   }
   var oTL = window.mrpTeamLoad; if (typeof oTL === 'function') window.mrpTeamLoad = async function () { var r = await oTL.apply(this, arguments); try { await loadPeople(); teamBadges(); } catch (e) {} return r; };
