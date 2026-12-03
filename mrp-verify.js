@@ -132,7 +132,7 @@
 function start(){
  const host=document.getElementById('vtPlRes'); if(!host||document.getElementById('bulkVerifyPanel'))return;
  const panel=document.createElement('div');panel.id='bulkVerifyPanel';panel.className='vt-card';
- panel.innerHTML='<b>Bulk Business Verification (v5)</b><div class="vt-sub">Upload JSON, then check businesses before importing. Google requests may incur charges.</div><input type="file" accept=".json,application/json" aria-label="Upload JSON"><button type="button" class="vt-btn alt">Verify All Businesses</button><button type="button" class="vt-btn alt" disabled>Import Verified Businesses</button><div role="status"></div><div></div>';
+ panel.innerHTML='<b>Bulk Business Verification (v6)</b><div class="vt-sub">Upload JSON, then check businesses before importing. Google requests may incur charges.</div><input type="file" accept=".json,application/json" aria-label="Upload JSON"><button type="button" class="vt-btn alt">Verify All Businesses</button><button type="button" class="vt-btn alt" disabled>Import Verified Businesses</button><div role="status"></div><div></div>';
  host.after(panel);
  const input=panel.querySelector('input'),buttons=panel.querySelectorAll('button'),status=panel.querySelector('[role=status]'),results=panel.lastElementChild,V=window.MRPVerify;
  let rows=[],owner=null;
@@ -148,6 +148,22 @@ function start(){
  const run=document.createElement('button');run.type='button';run.className='vt-btn';run.textContent='Verify All Addresses';
  const summary=document.createElement('div');summary.setAttribute('role','status');
  const items=document.createElement('div');box.append(heading,note,run,summary,items);box.style.cssText='padding:8px;margin:6px 0;';run.style.cssText='display:block;margin:6px 0;';items.style.cssText='max-height:420px;overflow-y:auto;';
+ let activeMenu=null;
+ const actions=(line,x,address,coords)=>{
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='vt-btn alt';toggle.textContent='Verified address — Options';line.append(toggle);
+ const menu=document.createElement('div');menu.hidden=true;line.append(menu);
+ const valid=()=>allowed()&&account===window.__mrpOwner&&!batchBusy;
+ const matches=()=>visits.filter(v=>V.norm(v.businessName)===V.norm(x.businessName)||key(v.streetAddress)===key(address));
+ const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='vt-btn alt';b.textContent=label;b.onclick=()=>{if(valid())fn();};menu.append(b);};
+ const choose=()=>{const q=prompt('Enter existing file number or business name',matches().length===1?String(matches()[0].fileNo||matches()[0].businessName):'');if(!q||!q.trim())return null;const t=q.trim().replace(/^#/,'');const found=visits.filter(v=>String(v.fileNo||'')===t||V.norm(v.businessName)===V.norm(t));if(found.length!==1){alert('No unique match. Enter the exact file number or business name.');return null;}return found[0];};
+ const update=(v,date)=>{if(!v||!valid())return;if(!confirm('Update '+v.businessName+' (#'+(v.fileNo||'unassigned')+')?\nOld: '+v.streetAddress+'\nVerified: '+address+(date?'\nRoute: '+date:'')))return;v.streetAddress=address;delete v.geoApprox;delete v.lat;delete v.lng;if(Number.isFinite(coords.lat)&&Number.isFinite(coords.lng)){v.lat=coords.lat;v.lng=coords.lng;}if(date){v.routeDate=date;v.inRoute=date===todayString; if(date!==todayString)delete v.inRoute;delete v.routeSkip;}saveRecords();renderTable();alert('Visit updated locally. Check sync status.');};
+ const create=(date)=>{if(matches().length){alert('Possible existing file found. Use Update Existing Visit to avoid duplicates.');return;}if(!confirm('Create a new planned lead for '+x.businessName+' at '+address+(date?' on '+date:'')+'?'))return;const v={id:'stop-'+crypto.randomUUID(),businessName:x.businessName,streetAddress:address,clientName:String(x.clientName||'None'),clientRole:String(x.clientRole||''),phone:String(x.phone||''),email:String(x.email||''),notes:String(x.notes||'Address-verified planned lead; business occupancy not confirmed.'),visitDate:todayString,followUpDate:getOffsetDate(7),visitStatus:'New Lead',visitResult:'Planned stop',priority:'Medium',preferredContact:'In-Person Stop',removedFromToday:todayString,inRoute:date===todayString,propertyPhotoIds:[]};if(date){v.routeDate=date;if(date!==todayString)delete v.inRoute;}if(Number.isFinite(coords.lat)&&Number.isFinite(coords.lng)){v.lat=coords.lat;v.lng=coords.lng;}visits.unshift(v);saveRecords();renderTable();alert('Lead created locally. Check sync status.');};
+ const schedule=date=>{const m=matches();if(m.length){update(choose(),date);}else create(date);};
+ toggle.onclick=()=>{if(!valid())return;if(activeMenu&&activeMenu!==menu)activeMenu.hidden=true;menu.hidden=!menu.hidden;activeMenu=menu.hidden?null:menu;if(menu.hidden)return;menu.replaceChildren();const info=document.createElement('div');info.textContent=matches().map(v=>v.businessName+' #'+(v.fileNo||'unassigned')).join(' | ')||'No exact existing match';menu.append(info);
+ button('Update Existing Visit',()=>update(choose()));button('Create New Visit',()=>create());button("Add to Today's Route",()=>schedule(todayString));button('Add to Future Route',()=>{const date=prompt('Future route date (YYYY-MM-DD)',getOffsetDate(1));if(!date)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<=todayString||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date){alert('Enter a valid future date');return;}schedule(date);});button('Copy Verified Address',()=>navigator.clipboard.writeText(address).catch(()=>prompt('Copy address',address)));
+ };
+ line.style.cursor='pointer';line.addEventListener('click',e=>{if(!e.target.closest('button')&&!menu.contains(e.target))toggle.click();});
+ };
  const lines=batch.map(x=>{const line=document.createElement('div');line.className='vt-card';line.style.cssText='padding:5px 8px;margin:2px 0;line-height:1.3;';line.textContent=x.businessName+' — '+(x.streetAddress||'No address')+' — Pending';items.append(line);return line;});
  box.scrollIntoView({behavior:'smooth',block:'start'});
  run.onclick=async()=>{
@@ -157,17 +173,17 @@ function start(){
  const counts={green:0,yellow:0,red:0};let done=0;
  try{for(let i=0;i<batch.length;i++){
  if(!allowed()||account!==window.__mrpOwner){summary.textContent='Stopped: account changed';break;}
- const x=batch[i],a=String(x.streetAddress||'').trim();let level='yellow',reason='',suggestion='';
+ const x=batch[i],a=String(x.streetAddress||'').trim();let level='yellow',reason='',suggestion='',coords={};
  try{
  if(!/^\d/.test(a)||/\bp\.?\s*o\.?\s*box\b/i.test(a)){level='red';reason='Missing physical street address or P.O. box';}
- else{const d=await V.validate((n,b)=>window.__mrpInvoke(n,b),a);const j=V.judge(a,d);suggestion=j.suggestion||'';
+ else{const d=await V.validate((n,b)=>window.__mrpInvoke(n,b),a);const j=V.judge(a,d);suggestion=j.suggestion||'';coords={lat:d.lat,lng:d.lng};
  if(d.mode!=='validation'){reason='Full address validation unavailable';}
  else if(d.cmra||d.vacant||d.poBox||d.residential===true||d.dpv==='N'){level='red';reason='Not a confirmed commercial visit address: '+(j.reasons.join('; ')||'residential or undeliverable');}
  else if(j.status==='verified'&&d.dpv==='Y'&&d.complete&&/^(PREMISE|SUB_PREMISE)$/.test(d.granularity||'')){level='green';reason='Address verified';}
  else{reason=j.reasons.join('; ')||'Exact delivery address not confirmed';}}
  }catch(e){reason='Check unavailable: '+(e.message||'Try again');}
  const line=lines[i];line.replaceChildren();const label=document.createElement('b');label.style.color={green:'#16803c',yellow:'#b77900',red:'#dc2626'}[level];label.textContent={green:'GREEN — Verified',yellow:'YELLOW — Review',red:'RED — Failed'}[level];const detail=document.createElement('div');detail.textContent=x.businessName+' — '+a+' — '+reason;line.append(label,detail);if(suggestion&&key(suggestion)!==key(a)){const sug=document.createElement('div');sug.textContent='Google suggestion: '+suggestion;line.append(sug);}
- counts[level]++;done++;summary.textContent=done+'/'+batch.length+' checked | '+counts.green+' green | '+counts.yellow+' yellow | '+counts.red+' red';
+ if(level==='green')actions(line,x,(suggestion||a).replace(/,?\s*(USA|United States)$/i,''),coords);counts[level]++;done++;summary.textContent=done+'/'+batch.length+' checked | '+counts.green+' green | '+counts.yellow+' yellow | '+counts.red+' red';
  }}finally{batchBusy=false;run.disabled=false;sendAll.disabled=!rows.length;input.disabled=false;buttons[0].disabled=false;}
  };
  };
