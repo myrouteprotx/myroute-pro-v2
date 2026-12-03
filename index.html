@@ -15157,7 +15157,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
       h += act.open.map(function (x) {
         var v = findByPath(x.visit_path), by = who(x.assigned_by), id = v ? v.id : '';
         return '<div class="act-card" data-aid="' + esc(x.id) + '"><div class="act-top"><span class="fn-chip"><span>FILE</span><b>#' + esc(x.file_no || '-') + '</b></span><span class="act-biz">' + esc(x.business || (v ? nameOfRec(v) : 'File')) + '</span></div>'
-          + '<div class="act-by">Assigned by <b>' + esc(by.name) + '</b> &middot; <span class="act-date">' + esc(ct(x.created_at)) + ' <span class="ini ini-c">' + esc(by.ini) + '</span></span></div>'
+          + '<div class="act-by">Assigned by <b>' + esc(by.name) + '</b> / <span class="act-date">' + esc(ct(x.created_at)) + ' <span class="ini ini-c">' + esc(by.ini) + '</span></span></div>'
           + '<div class="act-ins">' + (x.instructions ? esc(x.instructions) : '<i>No written instructions. Open the file and contact ' + esc(by.name) + ' if you have questions.</i>') + '</div>'
           + '<div class="act-btns"><button type="button" class="as-btn big" ' + (id ? 'onclick="mrpActOpenFile(\'' + esc(id) + '\')"' : 'disabled') + '>Open file</button><button type="button" class="as-btn big ok" onclick="mrpActRespond(\'' + esc(x.id) + '\',\'completed\')">Mark completed</button><button type="button" class="as-btn big no" onclick="mrpActRespond(\'' + esc(x.id) + '\',\'cannot_complete\')">I cannot complete this</button></div>'
           + '<div class="act-form" id="actForm' + esc(x.id) + '"></div></div>';
