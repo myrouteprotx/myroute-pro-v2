@@ -10048,7 +10048,7 @@ Add New Stop
 
     // ----- Search suggestions: as you type in any search box, offer names, businesses, addresses, phones and emails already in the app -----
     (function () {
-      const SEARCH_IDS = ['searchInput', 'topSearch', 'repSearch', 'pastWeeksSearch', 'detailGroupSearch'];
+      const SEARCH_IDS = ['pastWeeksSearch', 'detailGroupSearch'];
       let dl = document.getElementById('searchSuggestList');
       if (!dl) { dl = document.createElement('datalist'); dl.id = 'searchSuggestList'; document.body.appendChild(dl); }
       function pool() {
@@ -13010,7 +13010,7 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
   if (!top || !main) return;
   top.addEventListener('input', function () { main.value = top.value; main.dispatchEvent(new Event('input', { bubbles: true })); });
   top.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { e.preventDefault(); var t = document.getElementById('visitsTableBody') || main; try { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (x) {} top.blur(); }
+    if (e.key === 'Enter') e.preventDefault();
   });
   main.addEventListener('input', function () { if (top.value !== main.value) top.value = main.value; });
   setInterval(function () { if (document.activeElement !== top && top.value !== main.value) top.value = main.value; }, 400);
@@ -13505,7 +13505,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
 
   /* choosing a suggestion from the drop-down: scroll so that property is at the very top */
   function jump(el) {
-    var id = el.id, body = { topSearch: 'visitsTableBody', searchInput: 'visitsTableBody', fireSearch: 'fireTableBody', waterSearch: 'waterTableBody', pcwSearch: 'pcwTableBody' }[id];
+    var id = el.id, body = { }[id];
     if (!body) return;
     function go(last) {
       var tb = document.getElementById(body); if (!tb) return;
@@ -14652,31 +14652,53 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   };
   function nm(v) { try { return routeName(v); } catch (e) { return v.businessName || v.streetAddress || 'Property'; } }
 
+  /* Universal record search, using only records already available to this user. */
+  function norm(x) { return String(x == null ? '' : x).toLowerCase().trim(); }
+  function rank(v, q) {
+    var f = window.mrpFileRank(v,q), t = norm(q);
+    var fields = [v.businessName,v.homeownerName,v.ownerName,v.clientName,v.contactName,v.clientRole,v.streetAddress,v.address,v.city,v.state,v.zip,v.zipCode,v.postalCode,v.phone,v.email,v.contactPhone,v.contactEmail,v.groupName,v.fileNo].map(norm).filter(Boolean);
+    var phones = [v.phone,v.contactPhone].map(function(x){return String(x || '').replace(/\D/g,'');});
+    var digits = t.replace(/\D/g,'');
+    if (f === 0 || fields.some(function(x){return x === t;})) return 0;
+    if (f === 1 || fields.some(function(x){return x.indexOf(t) === 0;})) return 1;
+    if (f >= 0 || fields.some(function(x){return x.indexOf(t) >= 0;}) || (/^[+\d\s().-]+$/.test(t) && digits && phones.some(function(x){return x.indexOf(digits)>=0;}))) return 2;
+    if (t.split(/\s+/).every(function(w){return fields.some(function(x){return x.indexOf(w)>=0;});})) return 3;
+    return -1;
+  }
+  function universalFind(q) {
+    return everything().map(function(x){return {k:x.k,v:x.v,r:rank(x.v,q)};}).filter(function(x){return x.r>=0;}).sort(function(a,b){return a.r-b.r || nm(a.v).localeCompare(nm(b.v));});
+  }
   /* ---- result panel under whichever property search bar is being typed in ---- */
   var IDS = ['topSearch', 'searchInput', 'fireSearch', 'waterSearch', 'pcwSearch', 'repSearch'], panel = null, cur = null;
   function hide() { if (panel) { panel.remove(); panel = null; } }
   function show(el) {
-    cur = el; var q = el.value, d = window.mrpFileQuery(q); if (!d) { hide(); return; }
-    var hits = window.mrpFileFind(q); if (!hits.length) { hide(); return; }
+    cur = el; var q = el.value.trim(); if (!q || el.getClientRects().length === 0) { hide(); return; }
+    var hits = universalFind(q);
     if (!panel) { panel = document.createElement('div'); panel.id = 'mrpFileHits'; panel.setAttribute('role', 'listbox'); document.body.appendChild(panel); }
     var r = el.getBoundingClientRect(), w = Math.min(Math.max(r.width, 300), window.innerWidth - 16); var off = r.bottom < 0 || r.top > window.innerHeight; /* the page may have scrolled the search box off-screen: pin the panel to the top of the screen then */ if (off) r = { left: 8, bottom: 52, width: Math.min(520, window.innerWidth - 16) };
     panel.setAttribute('style', 'position:fixed;z-index:9000;left:' + Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px;top:' + (r.bottom + 4) + 'px;width:' + w + 'px;max-height:50vh;overflow:auto;background:#0b1730;color:#fff;border:2px solid #0cbda6;border-radius:14px;padding:6px;box-shadow:0 8px 28px rgba(0,0,0,.55)');
-    panel.innerHTML = '<div style="font:800 11px system-ui;opacity:.8;padding:2px 6px">File number matches: ' + hits.length + (hits.length > 8 ? ' (showing 8, keep typing to narrow)' : '') + '</div>'
-      + hits.slice(0, 8).map(function (h) {
+    panel.innerHTML = '<div style="font:800 11px system-ui;opacity:.8;padding:2px 6px">Matching files: ' + hits.length + (hits.length > 20 ? ' (showing 20, keep typing to narrow)' : '') + '</div>'
+      + hits.slice(0, 20).map(function (h) {
         return '<button type="button" data-fk="' + h.k + '" data-fid="' + esc(h.v.id) + '" style="display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:7px 8px;border:0;border-bottom:1px solid rgba(147,163,185,.2);background:none;color:#fff;cursor:pointer">'
-          + '<span style="flex:0 0 auto;min-width:78px;padding:3px 8px;border-radius:8px;background:#0cbda6;color:#042;font:900 15px system-ui;text-align:center">' + esc(window.mrpFileLabel(h.v)) + '</span>'
-          + '<span style="min-width:0;flex:1"><span style="display:block;font:800 13px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nm(h.v)) + '</span><span style="display:block;font:12px system-ui;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(h.v.streetAddress || 'No street address') + (h.k !== 'visit' ? ' &middot; ' + (h.k === 'fire' ? 'Fire' : h.k === 'water' ? 'Water' : 'Lead') : '') + '</span></span></button>';
-      }).join('');
+          + '<span style="flex:0 0 auto;min-width:78px;padding:3px 8px;border-radius:8px;background:#0cbda6;color:#042;font:900 15px system-ui;text-align:center">' + esc(window.mrpFileLabel(h.v) || 'Visit') + '</span>'
+          + '<span style="min-width:0;flex:1"><span style="display:block;font:800 13px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nm(h.v)) + '</span><span style="display:block;font:12px system-ui;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc([h.v.clientName !== nm(h.v) ? h.v.clientName : '', h.v.streetAddress, h.v.phone, h.v.email].filter(Boolean).join(' · ') || 'No contact details') + (h.k !== 'visit' ? ' &middot; ' + (h.k === 'fire' ? 'Fire' : h.k === 'water' ? 'Water' : 'Lead') : '') + '</span></span></button>';
+      }).join('') + (!hits.length ? '<div style="padding:8px;font:13px system-ui">No matching files</div>' : '');
     Array.prototype.forEach.call(panel.querySelectorAll('button[data-fid]'), function (b) {
       b.addEventListener('mousedown', function (e) { e.preventDefault(); });
       b.addEventListener('click', function () { var k = b.getAttribute('data-fk'), id = b.getAttribute('data-fid'); hide(); try { detailOrigin = 'home'; } catch (e) {} try { openDetail(k, id); } catch (e) {} });
     });
   }
-  document.addEventListener('input', function (e) { var el = e.target; if (el && IDS.indexOf(el.id) >= 0) show(el); }, true);
+  document.addEventListener('input', function (e) { var el = e.target; if (el && IDS.indexOf(el.id) >= 0 && (document.activeElement === el || !cur)) show(el); }, true);
   document.addEventListener('focusin', function (e) { var el = e.target; if (el && IDS.indexOf(el.id) >= 0 && el.value) show(el); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
-  document.addEventListener('mousedown', function (e) { if (panel && !panel.contains(e.target) && IDS.indexOf(e.target.id) < 0) hide(); });
-  window.addEventListener('scroll', function () { if (panel && cur) show(cur); }, true);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') hide();
+    if (!panel || !cur || e.target !== cur) return;
+    if (e.key === 'ArrowDown') { var first=panel.querySelector('button'); if(first){e.preventDefault();first.focus();} }
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); var only=panel.querySelectorAll('button'); if(only.length===1)only[0].click(); }
+  }, true);
+  document.addEventListener('focusout', function(e){if(panel && cur && (e.target===cur || panel.contains(e.target)) && e.relatedTarget && e.relatedTarget!==cur && !panel.contains(e.relatedTarget))hide();});
+  document.addEventListener('pointerdown', function (e) { if (panel && !panel.contains(e.target) && IDS.indexOf(e.target.id) < 0) hide(); });
+  window.addEventListener('scroll', function (e) { if (panel && cur && !panel.contains(e.target)) show(cur); }, true);
   window.addEventListener('resize', function () { if (panel && cur) show(cur); });
 
   /* ---- show the file number clearly on every property card ---- */
