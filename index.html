@@ -712,6 +712,8 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     window.__mrpTable = function (t) { return sb.from(t); };
     window.__mrpInvoke = function (name, body) { if (!sb) return Promise.reject(new Error('offline')); return sb.functions.invoke(name, { body: body }); };
     window.__mrpUid = uid;
+    // Messaging visibility follows authenticated homepage readiness, not inbox fetch completion.
+    document.documentElement.classList.add('mrp-messaging-ready');
     window.__mrpStartViewAs = async function (member, button, feedback) {
       if (role !== 'owner' || employee) return;
       button.disabled = true;
@@ -1526,6 +1528,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     #vtiles .vt-ask { border: 1px solid #f59e0b; background: rgba(120,53,15,.35); border-radius: 12px; padding: 9px 11px; font-size: 12px; color: #fde68a; margin-top: 8px; }
     .vt-link { color: #5eead4; font-size: 11px; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; background: none; border: 0; padding: 2px 0; cursor: pointer; display: inline-block; margin-top: 2px; }
 
+    html:not(.mrp-messaging-ready) #mrpMsgHdrBtn { display: none !important; }
     /* Team Messaging button beside Add New Stop. On phones it shrinks to an icon so both fit on one row. */
     @media screen and (max-width: 767px) {
       #hdrActions { display: flex !important; gap: 8px; }
@@ -2207,7 +2210,7 @@ html.mrp-role-user button[onclick^="editVisit"], html.mrp-role-user .act-wrap > 
             <span class="hidden sm:inline">Add New Stop</span>
             <span class="sm:hidden">Add New Stop</span>
           </button>
-          <button type="button" id="mrpMsgHdrBtn" onclick="mrpMsgOpen()" style="display:none;position:relative" aria-label="Team Messaging" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black text-white bg-gradient-to-r from-violet-600 via-indigo-500 to-sky-500 hover:from-violet-500 hover:to-sky-400 transition-all shadow-lg shadow-indigo-500/20 active:scale-95">
+          <button type="button" id="mrpMsgHdrBtn" onclick="mrpMsgOpen()" style="position:relative" aria-label="Team Messaging" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black text-white bg-gradient-to-r from-violet-600 via-indigo-500 to-sky-500 hover:from-violet-500 hover:to-sky-400 transition-all shadow-lg shadow-indigo-500/20 active:scale-95">
             <i data-lucide="message-square" class="w-4 h-4 stroke-[2.5]"></i>
             <span class="mm-lbl">Team Messaging</span>
             <span id="mrpMsgHdrBadge" style="display:none;position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#f43f5e;color:#fff;font-size:11px;font-weight:900;line-height:20px;text-align:center;border:2px solid #0b1226"></span>
@@ -14126,7 +14129,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   function totalUnread() { var ids=new Set(convs.map(c=>c.id));return convs.reduce(function (n,c){return n+unread(c);},0)+new Set(pendingActions().filter(a=>!ids.has(a.conv_id)).map(a=>a.message_id)).size; }
   function badge() {
     var n = totalUnread(), b = document.getElementById('mrpMsgHdrBadge'), btn = document.getElementById('mrpMsgHdrBtn');
-    if (btn) { btn.style.display = window.__mrpRole ? 'inline-flex' : 'none'; btn.setAttribute('aria-label', 'Team Messaging' + (n ? ', ' + n + ' unread' : '')); }
+    if (btn) { btn.setAttribute('aria-label', 'Team Messaging' + (n ? ', ' + n + ' unread' : '')); }
     if (b) { b.textContent = n > 99 ? '99+' : String(n); b.style.display = n ? 'block' : 'none'; }
     var pending=pendingActions().length; if(btn){btn.classList.toggle('mrpRequiredAlert',pending>0);if(pending)btn.setAttribute('aria-label','Team Messaging, '+pending+' required action items pending');} var tracker=document.getElementById('tabBtnTracker');if(tracker){tracker.classList.toggle('mrpRequiredAlert',pending>0);tracker.title=pending?pending+' required action items pending':'';}
     try { document.title = document.title.replace(/^\(\d+\)\s*/, ''); if (n) document.title = '(' + n + ') ' + document.title; } catch (e) {}
