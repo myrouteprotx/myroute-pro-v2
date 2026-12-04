@@ -4625,7 +4625,7 @@ Add New Stop
       return `<button onclick="toggleWeeklyReport('${item.id}')" title="${title}" aria-label="${title}" class="p-1.5 ${color} hover:bg-slate-700/60 rounded-lg transition"><i data-lucide="${icon}" class="w-4 h-4"></i></button>`;
     }
 
-    function toggleWeeklyReport(id) {
+    async function toggleWeeklyReport(id) {
       const item = visits.find(v => v.id === id);
       if (!item) return;
       const wk = getISOWeekString();
@@ -4636,11 +4636,13 @@ Add New Stop
       if (item.includeInWeek === wk) {
         item.includeInWeek = '';
         saveRecords();
-        showToast(`Removed ${item.businessName} from this week's report`);
+        const ok = await confirmVisitSave({['visits/' + id]: {includeInWeek: ''}});
+        showToast(ok ? `Removed ${item.businessName} from this week's report` : 'Report change not confirmed. Check sync and retry.');
       } else {
         item.includeInWeek = wk;
         saveRecords();
-        showToast(`Added ${item.businessName} to this week's report`);
+        const ok = await confirmVisitSave({['visits/' + id]: {includeInWeek: wk}});
+        showToast(ok ? `Added ${item.businessName} to this week's report` : 'Report change not confirmed. Check sync and retry.');
       }
     }
 
@@ -6360,8 +6362,13 @@ Add New Stop
       detailDirty.add(el);
       document.getElementById('detailSaveBtn').classList.remove('hidden');
     }
-    function detailSaveAll(thenClose) {
-      Array.from(detailDirty).forEach(el => detailSave(el));
+    async function detailSaveAll(thenClose) {
+      const expected = {};
+      const edits = Array.from(detailDirty);
+      edits.forEach(el => { if (el.dataset.dk === 'visit' && el.dataset.df !== '__photos') { const p = 'visits/' + el.dataset.did; (expected[p] ||= {})[el.dataset.df] = el.tagName === 'SELECT' ? el.value : el.value.trim(); } });
+      edits.forEach(el => detailSave(el));
+      Object.keys(expected).forEach(p => { const v = visits.find(x => x.id === p.slice(7)); if (v && 'visitDate' in expected[p]) expected[p].includeInWeek = v.includeInWeek || ''; });
+      if (Object.keys(expected).length && !await confirmVisitSave(expected)) { showToast('Save not confirmed. Check sync and retry.'); return; }
       detailDirty.clear();
       document.getElementById('detailSaveBtn').classList.add('hidden');
       document.getElementById('detailWarn').classList.add('hidden');
@@ -12312,6 +12319,7 @@ Add New Stop
     }
 
     function closeWeekEditor() {
+      if (weSaving) { showToast('Please wait for the save to finish'); return; }
       if (weDirty.size && !confirm(`You have unsaved changes on ${weDirty.size} stop${weDirty.size === 1 ? '' : 's'}. Close without saving?`)) return;
       weDirty.clear();
       weSelected.clear();
@@ -12484,6 +12492,7 @@ Add New Stop
     }
 
     function weDiscard() {
+      if (weSaving) return;
       if (!weDirty.size) return;
       weDirty.clear();
       weRender();
