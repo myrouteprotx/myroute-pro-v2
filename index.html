@@ -409,6 +409,23 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     }
   }
   window.__mrpFlush = async function () { for (var i = 0; i < 600 && !syncAbort.signal.aborted; i++) { await flush(); if (!flushing && !Object.keys(pending).length && !pendingBlobs.length) return true; await new Promise(function (r) { setTimeout(r, 500); }); } return false; };
+  window.__mrpVerifyVisits = async function (expected) {
+    if (viewOnly || !sb || !uid || syncAbort.signal.aborted) return false;
+    var deadline = Date.now() + 12000;
+    var paths = Object.keys(expected);
+    try {
+      while (Date.now() < deadline && !syncAbort.signal.aborted) {
+        if (!flushing) { await Promise.race([flush(), new Promise(function (r) { setTimeout(r, Math.max(0, deadline - Date.now())); })]); }
+        if (!flushing && paths.every(function (p) { return !Object.prototype.hasOwnProperty.call(pending, p); })) {
+          var q = await Promise.race([sb.from('docs').select('path,data').eq('owner', dataOwner || uid).in('path', paths).abortSignal(syncAbort.signal), new Promise(function (r) { setTimeout(function () { r(null); }, Math.max(0, deadline - Date.now())); })]);
+          if (!q || q.error || !q.data) return false;
+          return paths.every(function (p) { var row = q.data.find(function (x) { return x.path === p; }); return row && Object.keys(expected[p]).every(function (k) { return JSON.stringify(row.data[k] ?? '') === JSON.stringify(expected[p][k] ?? ''); }); });
+        }
+        await new Promise(function (r) { setTimeout(r, 250); });
+      }
+    } catch (e) { console.error('Visit save verification failed', e); }
+    return false;
+  };
   window.addEventListener('online', scheduleFlush);
 
   /* ---------- receiving from the database ---------- */
@@ -5558,15 +5575,24 @@ Add New Stop
       showToast(value ? `Reach-back for ${item.businessName} set to ${value}` : `Reach-back cleared for ${item.businessName}`);
     }
 
-    function changeVisitDate(id, value) {
+    function clearMovedWeek(v, value) {
+      if ((v.visitDate || '') !== value && v.includeInWeek && !visitInWeek({visitDate: value}, v.includeInWeek)) v.includeInWeek = '';
+    }
+    async function confirmVisitSave(expected) {
+      return !!(window.__mrpVerifyVisits && await window.__mrpVerifyVisits(expected));
+    }
+    async function changeVisitDate(id, value) {
       const item = visits.find(v => v.id === id);
       if (!item || (item.visitDate || '') === value) return;
+      clearMovedWeek(item, value);
       item.visitDate = value;
       // A lead with no reach-back date gets one a week after the visit
       if (value && !item.followUpDate) item.followUpDate = addDaysToDate(value, 7);
       if (item.removedFromToday && value !== todayString) item.removedFromToday = '';
       saveRecords();
-      showToast(value ? `Visit date for ${item.businessName} set to ${value}` : `Visit date cleared for ${item.businessName}`);
+      const ok = await confirmVisitSave({['visits/' + id]: {visitDate: value, includeInWeek: item.includeInWeek || ''}});
+      showToast(ok ? 'Visit date saved' : 'Visit date not confirmed by server. Check sync and retry.');
+      return ok;
     }
 
     // Wait for the card photos to finish loading, then open the print / save as PDF screen
@@ -9347,7 +9373,7 @@ Add New Stop
       document.getElementById('notesError').textContent = '';
     });
 
-    visitForm.addEventListener('submit', (e) => {
+    visitForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const editId = document.getElementById('editEntryId').value;
 
@@ -9382,6 +9408,7 @@ Add New Stop
       // Unchecked "today's visit" keeps a today-dated stop out of the Today's Visits box
       payload.removedFromToday = (payload.visitDate === todayString && !document.getElementById('inTodayVisit').checked) ? todayString : '';
 
+      let savedId = editId;
       if (editId) {
         const index = visits.findIndex(v => v.id === editId);
         if (index !== -1) {
@@ -9390,9 +9417,10 @@ Add New Stop
             const wasOnToday = pv.visitDate === todayString && pv.removedFromToday !== todayString;
             const entered = (payload.visitResult || '') !== (pv.visitResult || '') || (payload.notes || '') !== (pv.notes || '') || (payload.visitStatus || '') !== (pv.visitStatus || '');
             if (wasOnToday && entered && payload.visitDate === todayString) payload.removedFromToday = todayString; }
+          clearMovedWeek(visits[index], payload.visitDate);
           visits[index] = { ...visits[index], ...payload };
           if (addrChanged) { delete visits[index].lat; delete visits[index].lng; delete visits[index].geoApprox; }
-          showToast(`Updated record for "${payload.businessName}"`);
+
         }
       } else {
         const newStop = {
@@ -9401,7 +9429,7 @@ Add New Stop
         };
         if (scanPhotoId) { newStop.cardPhotoId = scanPhotoId; scanPhotoId = null; }
         visits.unshift(newStop);
-        showToast(`Logged stop for "${payload.businessName}"!`);
+        savedId = newStop.id;
       }
 
       // A replaced or removed building photo is deleted; photos uploaded but not kept are cleaned up in closeModal
@@ -9409,6 +9437,10 @@ Add New Stop
       if (vpCardOrig && vpCardOrig !== vpCardId) dropAssetLater(vpCardOrig);
       vpSaved = true;
       saveRecords();
+      const savedVisit = visits.find(v => v.id === savedId);
+      const confirmed = savedVisit && await confirmVisitSave({['visits/' + savedId]: {...payload, includeInWeek: savedVisit.includeInWeek || ''}});
+      if (!confirmed) { if (savedId) document.getElementById('editEntryId').value = savedId; showToast('Save not confirmed by server. Check sync before retrying.'); return; }
+      showToast('Record saved');
       const moreCards = !editId && scanQueue.length;
       if (moreCards) window.__keepQueue = true;
       closeModal();
@@ -12397,7 +12429,7 @@ Add New Stop
       const n = weDirty.size;
       document.getElementById('weDirtyText').textContent = n ? `${n} stop${n === 1 ? '' : 's'} changed, not saved yet` : 'No changes yet';
       document.getElementById('weDirtyText').className = 'text-[11px] font-bold ' + (n ? 'text-amber-300' : 'text-slate-400');
-      document.getElementById('weSaveBtn').disabled = n === 0;
+      document.getElementById('weSaveBtn').disabled = n === 0 || weSaving;
       document.getElementById('weDiscardBtn').disabled = n === 0;
     }
 
@@ -12458,23 +12490,34 @@ Add New Stop
       showToast('Changes undone');
     }
 
-    function weSave(silent) {
+    let weSaving = false;
+    async function weSave(silent) {
       const n = weDirty.size;
-      if (!n) return;
+      if (!n) return true;
+      if (weSaving) return false;
+      weSaving = true;
+      const expected = {};
+      document.getElementById('weSaveBtn').disabled = true;
       weDirty.forEach((d, id) => {
         const v = visits.find(x => x.id === id);
         if (!v) return;
+        if (d.fields.visitDate !== undefined) clearMovedWeek(v, d.fields.visitDate);
         Object.assign(v, d.fields);
+        expected['visits/' + id] = {...d.fields, includeInWeek: v.includeInWeek || ''};
         if (d.fields.visitDate !== undefined && v.removedFromToday && v.visitDate !== todayString) v.removedFromToday = '';
       });
-      weDirty.clear();
       saveRecords();
-      lucide.createIcons();
-      if (!silent) showToast(`Saved changes to ${n} stop${n === 1 ? '' : 's'}`);
+      const ok = await confirmVisitSave(expected);
+      if (ok) { Object.keys(expected).forEach(p => { const id = p.slice(7); const d = weDirty.get(id); if (d && Object.keys(d.fields).every(k => d.fields[k] === expected[p][k])) weDirty.delete(id); }); }
+      weSaving = false;
+      weRender();
+      if (!ok) showToast('Save not confirmed. Changes retained; check sync and retry.');
+      else if (!silent) showToast(`Saved changes to ${n} stop${n === 1 ? '' : 's'}`);
+      return ok;
     }
 
-    function weFullEdit(id) {
-      if (weDirty.size) weSave(true);
+    async function weFullEdit(id) {
+      if (weDirty.size && !await weSave(true)) return;
       openModal(id);
     }
 
