@@ -13416,7 +13416,12 @@ html.mrp-introing body > *:not(#mrpIntro):not(#mrpAuth):not(#mrpNewPw){visibilit
     var sc = mk(Math.round(IW * K), Math.round(IH * K)), sx = sc.getContext('2d'), mkc = mk(sc.width, sc.height), mx = mkc.getContext('2d'), lt = mk(sc.width, sc.height), lx = lt.getContext('2d'), stamp = mk(256, 256);
     var sg = stamp.getContext('2d'), gr = sg.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.2, 'rgba(255,255,255,.85)'); gr.addColorStop(.45, 'rgba(255,255,255,.5)'); gr.addColorStop(.7, 'rgba(255,255,255,.17)'); gr.addColorStop(.88, 'rgba(255,255,255,.04)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); sg.fillStyle = gr; sg.fillRect(0, 0, 256, 256);
     var voiceTimer = 0;
-    function finish() { if (done) return; done = true; cancelAnimationFrame(raf); clearTimeout(voiceTimer); try { speechSynthesis.cancel(); } catch (e) {} try { if (pre) pre.pause(); } catch (e) {} try { v.pause(); } catch (e) {} document.documentElement.classList.remove('mrp-introing', 'mrp-startup-locked'); root.classList.add('out'); setTimeout(function () { if (root.parentNode) root.parentNode.removeChild(root); }, 950); }
+    function finish() { if (done) return; done = true; window.removeEventListener('keydown', introEnterSkip, true); cancelAnimationFrame(raf); clearTimeout(voiceTimer); try { speechSynthesis.cancel(); } catch (e) {} try { if (pre) pre.pause(); } catch (e) {} try { v.pause(); } catch (e) {} document.documentElement.classList.remove('mrp-introing', 'mrp-startup-locked'); root.classList.add('out'); setTimeout(function () { if (root.parentNode) root.parentNode.removeChild(root); }, 950); }
+    function introEnterSkip(e) {
+      if (done || e.repeat || e.isComposing || !(e.key === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 13)) return;
+      e.preventDefault(); e.stopImmediatePropagation(); finish();
+    }
+    window.addEventListener('keydown', introEnterSkip, true);
     root.querySelector('.skip').addEventListener('click', function (e) { e.stopPropagation(); finish(); });
     root.addEventListener('click', finish);
     v.addEventListener('ended', function () { var n = 0, w = setInterval(function () { n += 200; if ((spokeDone || !spoke) && n >= 500 || n >= 4000) { clearInterval(w); finish(); } }, 200); });
