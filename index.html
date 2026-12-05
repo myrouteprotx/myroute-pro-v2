@@ -530,19 +530,22 @@ body.mrp-modal-open *{animation-play-state:paused !important}
       var m = document.getElementById('mrpMsg'); m.textContent = msg || '';
       function val() { return { e: document.getElementById('mrpEmail').value.trim(), p: document.getElementById('mrpPass').value }; }
       var loginForm = document.getElementById('mrpLoginForm');
-      loginForm.onkeydown = function (event) {
-        if ((event.key === 'Enter' || event.keyCode === 13) && !event.isComposing && /^(mrpEmail|mrpPass)$/.test(event.target.id)) {
-          event.preventDefault(); event.stopPropagation();
-          if (!event.repeat && !document.getElementById('mrpIn').disabled) document.getElementById('mrpIn').click();
+      function enterLogin(event) {
+        if ((event.key === 'Enter' || event.code === 'NumpadEnter' || event.keyCode === 13) && !event.isComposing && /^(mrpEmail|mrpPass)$/.test(event.target.id)) {
+          event.preventDefault(); event.stopImmediatePropagation();
+          if (!event.repeat) submitLogin(event);
         }
-      };
-      loginForm.onsubmit = async function (event) {
-        event.preventDefault();
+      }
+      o.addEventListener('keydown', enterLogin, true);
+      loginForm.onsubmit = submitLogin;
+      async function submitLogin(event) {
+        if (event) event.preventDefault();
         if (document.getElementById('mrpIn').disabled) return;
         var v = val(); if (!v.e || !v.p) { m.textContent = 'Enter your email and password.'; return; }
         m.style.color = '#cad4e2'; m.textContent = 'Signing in...';
         var button = document.getElementById('mrpIn'); if(button.disabled) return; button.disabled = true; var r; try { r = await sb.auth.signInWithPassword({ email: v.e, password: v.p }); } catch(e) { m.textContent = 'Sign-in failed. Try again.'; return; } finally { button.disabled = false; }
         if (r.error) { m.style.color = '#ffb8a2'; m.textContent = r.error.message; return; }
+        document.documentElement.classList.add('mrp-login-transition');
         o.remove(); resolve(r.data.session);
       };
       document.getElementById('mrpNew').onclick = async function () {
@@ -550,7 +553,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
         m.style.color = '#cad4e2'; m.textContent = 'Creating account...';
         var r = await sb.auth.signUp({ email: v.e, password: v.p });
         if (r.error) { m.style.color = '#ffb8a2'; m.textContent = r.error.message; return; }
-        if (r.data.session) { o.remove(); resolve(r.data.session); }
+        if (r.data.session) { document.documentElement.classList.add('mrp-login-transition'); o.remove(); resolve(r.data.session); }
         else { m.style.color = '#83f2e3'; m.textContent = 'Account created. Check your email to confirm it, then sign in.'; }
       };
       document.getElementById('mrpForgot').onclick = async function () {
@@ -13368,6 +13371,9 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
 })();
 </script>
 <style>
+html.mrp-login-transition{background:#000!important}
+html.mrp-login-transition body{background:#000!important}
+html.mrp-login-transition body > *:not(#mrpIntro):not(#mrpAuth):not(#mrpNewPw):not(#mrpAuthStatus){visibility:hidden!important}
 #mrpIntro{position:fixed;inset:0;z-index:99000;background:#000;overflow:hidden;transition:opacity .9s ease}
 #mrpIntro.out{opacity:0;pointer-events:none}
 html.mrp-introing body > *:not(#mrpIntro):not(#mrpAuth):not(#mrpNewPw){visibility:hidden !important}
@@ -13381,14 +13387,15 @@ html.mrp-introing body > *:not(#mrpIntro):not(#mrpAuth):not(#mrpNewPw){visibilit
 </style>
 <script>
 (function () {
-  try { if (window.__mrpUiStorage.getItem('mrp_intro_off') === '1' && location.hash !== '#intro') return; } catch (e) {}
+  var introDisabled = false;
+  try { introDisabled = window.__mrpUiStorage.getItem('mrp_intro_off') === '1' && location.hash !== '#intro'; } catch (e) {}
   var START = 0;   /* intro-end.mp4 is the original movie from the logo build onward, with the narration moved to after the logo is complete */
   var PRE = 7.0;     /* seconds of map, pins, neon route and camera run before the movie */
   var IW = 1672, IH = 941, K = window.__MRP_K || .75;
   function start() {
     var root = document.createElement('div'); root.id = 'mrpIntro';
     root.innerHTML = '<video playsinline webkit-playsinline preload="auto" src="intro-end.mp4?v=19"></video><canvas></canvas><button type="button" class="skip">Skip &rsaquo;</button><button type="button" class="snd" style="display:none">&#9654; Tap to begin</button>';
-    document.body.appendChild(root); document.documentElement.classList.add('mrp-introing');
+    document.body.appendChild(root); document.documentElement.classList.add('mrp-introing'); document.documentElement.classList.remove('mrp-login-transition');
     var v = root.querySelector('video'), cv = root.querySelector('canvas'), snd = root.querySelector('.snd'), done = false, cut = false, raf = 0, t0 = 0, began = false, spoke = false, spokeDone = false;
     var ctx = cv.getContext('2d'), W = 0, H = 0, S0 = 1;
     var img = new Image(); img.src = 'intro-map.jpg';
@@ -13530,7 +13537,8 @@ html.mrp-introing body > *:not(#mrpIntro):not(#mrpAuth):not(#mrpNewPw){visibilit
   function startAfterAuth() {
     if (introStarted || !window.__mrpUid || !window.__mrpRole || document.readyState === 'loading' || document.getElementById('mrpAuth') || document.getElementById('mrpNewPw')) return;
     introStarted = true;
-    start();
+    if (introDisabled) { document.documentElement.classList.remove('mrp-login-transition'); return; }
+    try { start(); } catch (e) { document.documentElement.classList.remove('mrp-login-transition', 'mrp-introing'); var failedIntro = document.getElementById('mrpIntro'); if (failedIntro) failedIntro.remove(); }
   }
   window.addEventListener('mrp-authenticated', startAfterAuth);
   document.addEventListener('DOMContentLoaded', startAfterAuth);
