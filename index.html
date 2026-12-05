@@ -512,7 +512,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
   }
 
   /* ---------- sign-in screen ---------- */
-  function showSignIn(msg) {
+  function showSignIn(msg, rememberedEmail) {
     return new Promise(function (resolve) {
       var o = document.getElementById('mrpAuth');
       if (!o) {
@@ -528,6 +528,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
         document.body.appendChild(o);
       }
       var m = document.getElementById('mrpMsg'); m.textContent = msg || '';
+      if (rememberedEmail && !document.getElementById('mrpEmail').value) document.getElementById('mrpEmail').value = rememberedEmail;
       function val() { return { e: document.getElementById('mrpEmail').value.trim(), p: document.getElementById('mrpPass').value }; }
       var loginForm = document.getElementById('mrpLoginForm');
       function enterLogin(event) {
@@ -628,16 +629,8 @@ body.mrp-modal-open *{animation-play-state:paused !important}
       await clearWorkerAuth();
     }
     if (!ok) {
-      if (viewRequest && !signedOut) {
-        stopPreview('Connect to the internet to open View As User.');
-        return null;
-      }
-      if (signedOut) {
-        await new Promise(function () {
-          showAuthStatus('Sign-in is unavailable. Reconnect to the internet and retry.', function () { location.reload(); });
-        });
-      }
-      uid = localStorage.getItem('mrp_uid'); setStatus('Offline'); return;
+      await new Promise(function () { showAuthStatus('Sign-in is unavailable. Reconnect to the internet and retry.', function () { location.reload(); }); });
+      return null;
     }
     // Capture the explicit email callback before the SDK removes its fragment.
     var link = new URLSearchParams(location.hash.slice(1));
@@ -658,14 +651,16 @@ body.mrp-modal-open *{animation-play-state:paused !important}
       location.reload();
       return null;
     }
-    if ((signedOut && !(emailSession && linkType === 'signup')) || !session) {
-      if (!signedOut && !navigator.onLine && localStorage.getItem('mrp_uid')) { uid = localStorage.getItem('mrp_uid'); return; }
+    // Require explicit credential submission on every new page load, including refresh.
+    {
+      var rememberedEmail = session && session.user && session.user.email;
       var notice = '';
       try {
         notice = sessionStorage.getItem('mrp_signout_notice') || '';
         sessionStorage.removeItem('mrp_signout_notice');
       } catch (e) {}
-      session = await showSignIn(notice);
+      session = await showSignIn(notice, rememberedEmail);
+      if (viewRequest && viewRequest.actor !== session.user.id) { clearViewAs(); location.reload(); return null; }
     }
     uid = session.user.id;
     localStorage.removeItem(SIGNED_OUT);
