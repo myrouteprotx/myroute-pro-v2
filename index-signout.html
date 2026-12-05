@@ -423,7 +423,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
         o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0b1127;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,sans-serif';
         o.innerHTML = '<div aria-hidden="true" style="position:absolute;inset:3%;background:url(watermark.png?v=2) center center / contain no-repeat;opacity:0.144;pointer-events:none"></div><form id="mrpLoginForm" novalidate style="position:relative;width:100%;max-width:360px;background:rgba(17,26,54,.92);border:1px solid #324256;border-radius:16px;padding:22px;color:#fff"><div style="font-weight:900;font-size:20px;margin-bottom:4px">My Route Pro</div><div style="color:#93a3b9;font-size:13px;margin-bottom:14px">Sign in to load your stops on this device.</div>'
           + '<input id="mrpEmail" type="email" autocomplete="username" placeholder="Email" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #475569;background:#0b1127;color:#fff;font-size:16px;margin-bottom:8px">'
-          + '<input id="mrpPass" type="password" autocomplete="current-password" placeholder="Password" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #475569;background:#0b1127;color:#fff;font-size:16px;margin-bottom:10px">'
+          + '<input id="mrpPass" type="password" enterkeyhint="go" autocomplete="current-password" placeholder="Password" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #475569;background:#0b1127;color:#fff;font-size:16px;margin-bottom:10px">'
           + '<button id="mrpIn" type="submit" style="width:100%;padding:13px;border-radius:10px;background:#00e6c7;border:2px solid #14ffe0;color:#04210f;font-weight:900;font-size:16px">Sign in</button>'
           + '<button id="mrpNew" type="button" style="width:100%;padding:11px;margin-top:8px;border-radius:10px;background:#0b1127;border:1px solid #475569;color:#fff;font-weight:700;font-size:14px">Create account</button>'
           + '<button id="mrpForgot" type="button" style="display:block;margin:12px auto 0;background:none;border:0;color:#93a3b9;font-size:12px;text-decoration:underline">Forgot password</button>'
@@ -432,7 +432,14 @@ body.mrp-modal-open *{animation-play-state:paused !important}
       }
       var m = document.getElementById('mrpMsg'); m.textContent = msg || '';
       function val() { return { e: document.getElementById('mrpEmail').value.trim(), p: document.getElementById('mrpPass').value }; }
-      document.getElementById('mrpLoginForm').onsubmit = async function (event) {
+      var loginForm = document.getElementById('mrpLoginForm');
+      loginForm.onkeydown = function (event) {
+        if ((event.key === 'Enter' || event.keyCode === 13) && !event.isComposing && /^(mrpEmail|mrpPass)$/.test(event.target.id)) {
+          event.preventDefault(); event.stopPropagation();
+          if (!event.repeat && !document.getElementById('mrpIn').disabled) document.getElementById('mrpIn').click();
+        }
+      };
+      loginForm.onsubmit = async function (event) {
         event.preventDefault();
         if (document.getElementById('mrpIn').disabled) return;
         var v = val(); if (!v.e || !v.p) { m.textContent = 'Enter your email and password.'; return; }
@@ -576,6 +583,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     window.__mrpTable = function (t) { return sb.from(t); };
     window.__mrpInvoke = function (name, body) { if (!sb) return Promise.reject(new Error('offline')); return sb.functions.invoke(name, { body: body }); };
     window.__mrpUid = uid;
+    window.dispatchEvent(new Event('mrp-authenticated'));
     // Signed-in identity: name and initials are kept on the server against this login, not typed fresh each time
     window.__mrpProfile = null;
     try {
@@ -13070,7 +13078,7 @@ document.getElementById('importBackupInput').addEventListener('change', async fu
 <style>
 #mrpIntro{position:fixed;inset:0;z-index:99000;background:#000;overflow:hidden;transition:opacity .9s ease}
 #mrpIntro.out{opacity:0;pointer-events:none}
-html.mrp-introing body > *:not(#mrpIntro){visibility:hidden !important}
+html.mrp-introing body > *:not(#mrpIntro):not(#mrpAuth):not(#mrpNewPw){visibility:hidden !important}
 #mrpIntro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;opacity:0;transition:opacity .6s ease}
 @media (min-aspect-ratio: 4/3){#mrpIntro video{object-fit:cover}}
 #mrpIntro.ready video{opacity:1}
@@ -13226,7 +13234,16 @@ html.mrp-introing body > *:not(#mrpIntro){visibility:hidden !important}
     else ready(go);
     addEventListener('resize', function () { if (began && !cut) build(); });
   }
-  if (document.readyState === 'complete') setTimeout(start, 100); else addEventListener('load', function () { setTimeout(start, 100); });
+  var introStarted = false;
+  function startAfterAuth() {
+    if (introStarted || !window.__mrpUid || !window.__mrpRole || document.readyState === 'loading' || document.getElementById('mrpAuth') || document.getElementById('mrpNewPw')) return;
+    introStarted = true;
+    start();
+  }
+  window.addEventListener('mrp-authenticated', startAfterAuth);
+  document.addEventListener('DOMContentLoaded', startAfterAuth);
+  window.addEventListener('load', startAfterAuth);
+  startAfterAuth();
 })();
 </script>
 <script>
