@@ -440,7 +440,24 @@ body.mrp-modal-open *{animation-play-state:paused !important}
           if (!event.repeat) submitLogin(event);
         }
       }
+      // Handle Enter even when browser autofill leaves focus on the page.
+      function pageEnterLogin(event) {
+        if (!o.isConnected) { window.removeEventListener('keydown', pageEnterLogin, true); return; }
+        if (!(event.key === 'Enter' || event.code === 'NumpadEnter' || event.keyCode === 13) || event.isComposing || event.repeat) return;
+        var target = event.target;
+        if (target && target.closest && target.closest('button, a, textarea, select, [contenteditable="true"]')) return;
+        if (target && target.tagName === 'INPUT' && !/^(mrpEmail|mrpPass)$/.test(target.id)) return;
+        event.preventDefault(); event.stopImmediatePropagation();
+        submitLogin(event);
+      }
+      window.addEventListener('keydown', pageEnterLogin, true);
       o.addEventListener('keydown', enterLogin, true);
+      requestAnimationFrame(function () {
+        if (!o.isConnected || o.contains(document.activeElement)) return;
+        var email = document.getElementById('mrpEmail');
+        var pass = document.getElementById('mrpPass');
+        (email.value ? pass : email).focus({preventScroll:true});
+      });
       loginForm.onsubmit = submitLogin;
       async function submitLogin(event) {
         if (event) event.preventDefault();
@@ -450,6 +467,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
         var button = document.getElementById('mrpIn'); button.disabled = true; var r; try { r = await sb.auth.signInWithPassword({ email: v.e, password: v.p }); } catch(e) { m.textContent = 'Sign-in failed. Try again.'; return; } finally { button.disabled = false; }
         if (r.error) { m.style.color = '#ffb8a2'; m.textContent = r.error.message; return; }
         document.documentElement.classList.add('mrp-login-transition');
+        window.removeEventListener('keydown', pageEnterLogin, true);
         o.remove(); resolve(r.data.session);
       };
       document.getElementById('mrpNew').onclick = async function () {
@@ -457,7 +475,7 @@ body.mrp-modal-open *{animation-play-state:paused !important}
         m.style.color = '#cad4e2'; m.textContent = 'Creating account...';
         var r = await sb.auth.signUp({ email: v.e, password: v.p });
         if (r.error) { m.style.color = '#ffb8a2'; m.textContent = r.error.message; return; }
-        if (r.data.session) { document.documentElement.classList.add('mrp-login-transition'); o.remove(); resolve(r.data.session); }
+        if (r.data.session) { window.removeEventListener('keydown', pageEnterLogin, true); document.documentElement.classList.add('mrp-login-transition'); o.remove(); resolve(r.data.session); }
         else { m.style.color = '#83f2e3'; m.textContent = 'Account created. Check your email to confirm it, then sign in.'; }
       };
       document.getElementById('mrpForgot').onclick = async function () {
