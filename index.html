@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+<!doctype html><html class="mrp-startup-locked"><head><style id="mrpStartupGate">html.mrp-startup-locked,html.mrp-startup-locked body{background:#0b1127!important}html.mrp-startup-locked body > :not(#mrpAuth):not(#mrpAuthStatus):not(#mrpNewPw):not(#mrpIntro){visibility:hidden!important}html.mrp-startup-locked body > :not(#mrpAuth):not(#mrpAuthStatus):not(#mrpNewPw):not(#mrpIntro) *{visibility:hidden!important}</style><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
 /* Add-visit photo boxes: one size, one color, aligned */
 .vp-box{display:block;width:100%;box-sizing:border-box;padding:12px 14px !important;border-radius:16px !important;border:1px solid rgba(147,163,185,.35) !important;background:rgba(29,42,60,.55) !important;margin:0 !important}
 .vp-box > .text-\[11px\]:first-child, #scanBlock .text-\[11px\]:first-child{min-height:2.4em}
@@ -13416,7 +13416,7 @@ html.mrp-introing body > *:not(#mrpIntro):not(#mrpAuth):not(#mrpNewPw){visibilit
     var sc = mk(Math.round(IW * K), Math.round(IH * K)), sx = sc.getContext('2d'), mkc = mk(sc.width, sc.height), mx = mkc.getContext('2d'), lt = mk(sc.width, sc.height), lx = lt.getContext('2d'), stamp = mk(256, 256);
     var sg = stamp.getContext('2d'), gr = sg.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.2, 'rgba(255,255,255,.85)'); gr.addColorStop(.45, 'rgba(255,255,255,.5)'); gr.addColorStop(.7, 'rgba(255,255,255,.17)'); gr.addColorStop(.88, 'rgba(255,255,255,.04)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); sg.fillStyle = gr; sg.fillRect(0, 0, 256, 256);
     var voiceTimer = 0;
-    function finish() { if (done) return; done = true; cancelAnimationFrame(raf); clearTimeout(voiceTimer); try { speechSynthesis.cancel(); } catch (e) {} try { if (pre) pre.pause(); } catch (e) {} try { v.pause(); } catch (e) {} document.documentElement.classList.remove('mrp-introing'); root.classList.add('out'); setTimeout(function () { if (root.parentNode) root.parentNode.removeChild(root); }, 950); }
+    function finish() { if (done) return; done = true; cancelAnimationFrame(raf); clearTimeout(voiceTimer); try { speechSynthesis.cancel(); } catch (e) {} try { if (pre) pre.pause(); } catch (e) {} try { v.pause(); } catch (e) {} document.documentElement.classList.remove('mrp-introing', 'mrp-startup-locked'); root.classList.add('out'); setTimeout(function () { if (root.parentNode) root.parentNode.removeChild(root); }, 950); }
     root.querySelector('.skip').addEventListener('click', function (e) { e.stopPropagation(); finish(); });
     root.addEventListener('click', finish);
     v.addEventListener('ended', function () { var n = 0, w = setInterval(function () { n += 200; if ((spokeDone || !spoke) && n >= 500 || n >= 4000) { clearInterval(w); finish(); } }, 200); });
@@ -13550,8 +13550,8 @@ html.mrp-introing body > *:not(#mrpIntro):not(#mrpAuth):not(#mrpNewPw){visibilit
   function startAfterAuth() {
     if (introStarted || !window.__mrpUid || !window.__mrpRole || document.readyState === 'loading' || document.getElementById('mrpAuth') || document.getElementById('mrpNewPw')) return;
     introStarted = true;
-    if (introDisabled) { document.documentElement.classList.remove('mrp-login-transition'); return; }
-    try { start(); } catch (e) { document.documentElement.classList.remove('mrp-login-transition', 'mrp-introing'); var failedIntro = document.getElementById('mrpIntro'); if (failedIntro) failedIntro.remove(); }
+    if (introDisabled) { document.documentElement.classList.remove('mrp-login-transition', 'mrp-startup-locked'); return; }
+    try { start(); } catch (e) { document.documentElement.classList.remove('mrp-login-transition', 'mrp-introing', 'mrp-startup-locked'); var failedIntro = document.getElementById('mrpIntro'); if (failedIntro) failedIntro.remove(); }
   }
   window.addEventListener('mrp-authenticated', startAfterAuth);
   document.addEventListener('DOMContentLoaded', startAfterAuth);
