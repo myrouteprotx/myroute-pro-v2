@@ -518,11 +518,10 @@ body.mrp-modal-open *{animation-play-state:paused !important}
       if (!o) {
         o = document.createElement('div'); o.id = 'mrpAuth';
         o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0b1127;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,sans-serif';
-        o.innerHTML = '<div aria-hidden="true" style="position:absolute;inset:3%;background:url(watermark.png?v=2) center center / contain no-repeat;opacity:0.144;pointer-events:none"></div><form id="mrpLoginForm" novalidate style="position:relative;width:100%;max-width:360px;background:rgba(17,26,54,.92);border:1px solid #324256;border-radius:16px;padding:22px;color:#fff"><div style="font-weight:900;font-size:20px;margin-bottom:4px">My Route Pro</div><div style="color:#93a3b9;font-size:13px;margin-bottom:14px">Sign in to load your stops on this device.</div>'
+        o.innerHTML = '<div aria-hidden="true" style="position:absolute;inset:3%;background:url(watermark.png?v=2) center center / contain no-repeat;opacity:0.144;pointer-events:none"></div><form id="mrpLoginForm" novalidate style="position:relative;width:100%;max-width:360px;background:rgba(17,26,54,.92);border:1px solid #324256;border-radius:16px;padding:22px;color:#fff"><div style="font-weight:900;font-size:20px;margin-bottom:4px">My Route Pro</div><div style="color:#93a3b9;font-size:13px;margin-bottom:14px">Sign in to access your account.</div>'
           + '<input id="mrpEmail" type="email" autocomplete="username" placeholder="Email" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #475569;background:#0b1127;color:#fff;font-size:16px;margin-bottom:8px">'
           + '<input id="mrpPass" type="password" enterkeyhint="go" autocomplete="current-password" placeholder="Password" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #475569;background:#0b1127;color:#fff;font-size:16px;margin-bottom:10px">'
           + '<button id="mrpIn" type="submit" style="width:100%;padding:13px;border-radius:10px;background:#00e6c7;border:2px solid #14ffe0;color:#04210f;font-weight:900;font-size:16px">Sign in</button>'
-          + '<button id="mrpNew" type="button" style="width:100%;padding:11px;margin-top:8px;border-radius:10px;background:#0b1127;border:1px solid #475569;color:#fff;font-weight:700;font-size:14px">Create account</button>'
           + '<button id="mrpForgot" type="button" style="display:block;margin:12px auto 0;background:none;border:0;color:#93a3b9;font-size:12px;text-decoration:underline">Forgot password</button>'
           + '<div id="mrpMsg" style="margin-top:12px;font-size:13px;color:#ffb8a2;min-height:18px"></div></form>';
         document.body.appendChild(o);
@@ -566,14 +565,6 @@ body.mrp-modal-open *{animation-play-state:paused !important}
         document.documentElement.classList.add('mrp-login-transition');
         window.removeEventListener('keydown', pageEnterLogin, true);
         o.remove(); resolve(r.data.session);
-      };
-      document.getElementById('mrpNew').onclick = async function () {
-        var v = val(); if (!v.e || v.p.length < 6) { m.textContent = 'Enter an email and a password of at least 6 characters.'; return; }
-        m.style.color = '#cad4e2'; m.textContent = 'Creating account...';
-        var r = await sb.auth.signUp({ email: v.e, password: v.p });
-        if (r.error) { m.style.color = '#ffb8a2'; m.textContent = r.error.message; return; }
-        if (r.data.session) { window.removeEventListener('keydown', pageEnterLogin, true); document.documentElement.classList.add('mrp-login-transition'); o.remove(); resolve(r.data.session); }
-        else { m.style.color = '#83f2e3'; m.textContent = 'Account created. Check your email to confirm it, then sign in.'; }
       };
       document.getElementById('mrpForgot').onclick = async function () {
         var v = val(); if (!v.e) { m.textContent = 'Type your email first.'; return; }
