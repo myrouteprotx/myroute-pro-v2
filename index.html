@@ -3852,11 +3852,12 @@ Add New Stop
           </div>
           <div>
             <h3 class="text-base font-black text-white">Settings</h3>
-            <button type="button" id="mrpSignOutBtn" onclick="window.__mrpSignOut && window.__mrpSignOut()" aria-label="Sign Out" aria-describedby="mrpSignOutScope" class="shrink-0 whitespace-nowrap px-3 py-2 text-xs font-black text-white rounded-xl border border-rose-400 bg-rose-700 hover:bg-rose-600 transition">Sign Out</button>
-            <p class="text-xs text-slate-400">Your details for reports and email</p>
+            
+            <p class="text-xs text-slate-400">Manage your account and preferences</p>
           </div>
         </div>
-        <div class="flex shrink-0 items-center gap-2">
+        <div class="flex shrink-0 items-center gap-2 mrp-settings-actions">
+          <button type="button" id="mrpSignOutBtn" onclick="window.__mrpSignOut && window.__mrpSignOut()" aria-label="Sign Out" aria-describedby="mrpSignOutScope" class="shrink-0 whitespace-nowrap px-3 py-2 text-xs font-black text-white rounded-xl border border-rose-400 bg-rose-700 hover:bg-rose-600 transition">Sign Out</button>
           <button type="button" onclick="closeSettingsGuarded()" aria-label="Close settings" class="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
@@ -15622,7 +15623,7 @@ if(summary){const b=page('Assessment summary');add('h2','Assessment summary',b);
 for(let i=0;i<chosen.length;i+=n){const b=page('Photo documentation'),grid=add('div','',b,'photos '+(n===1?'one':n===4?'four':'two'));chosen.slice(i,i+n).forEach((c,j)=>{const f=add('article','',grid,'photo'),frame=add('div','',f,'frame'),im=add('img','',frame);im.src=images[i+j];im.alt='Photo '+(i+j+1);add('span',String(i+j+1),frame,'num');const details=add('div','',f,'details');add('div',c.description||'',details,'description');const meta=add('div','',details,'meta'),p=c.photo||{};add('div','Project: '+project,meta);add('div','File: #'+record.fileNo,meta);const raw=p.createdAt||p.timestamp||p.date||p.ts||p.created_at;if(raw){const dt=new Date(raw);if(!isNaN(dt.getTime()))add('div','Date: '+dt.toLocaleString('en-US'),meta)}const creator=p.creatorName||p.authorName||p.createdByName||p.initials||p.by;if(typeof creator==='string'&&creator)add('div','Creator: '+creator,meta)})}
 }
 
-const panel=document.getElementById('settingsPanel');if(panel){const b=button(panel,'Create Photo Report',open);b.className='pr-entry';panel.insertBefore(b,panel.children[1]||null)}
+const panel=document.getElementById('settingsPanel');if(panel){const b=button(panel,'Create Photo Report',open);b.className='pr-entry';const actions=panel.querySelector('.mrp-settings-actions');if(actions){actions.insertBefore(b,actions.firstChild)}else{panel.insertBefore(b,panel.children[1]||null)}}
 })();
 </script>
 <style id="mrpVisitCardCleanup">
@@ -15644,4 +15645,11 @@ const panel=document.getElementById('settingsPanel');if(panel){const b=button(pa
 #settingsPanel > .mt-4:has(> #mrpAuditCard:not([style*="display: none"])):has(> #mrpTeamCard:not([style*="display: none"])) {grid-template-rows:auto auto auto auto!important}
 #settingsPanel > .mt-4 > :is(#mrpTeamCard,#mrpAuditCard,#acctPrefs,#mrpDataMgmt,#mrpFilesEmail),
 #settingsPanel :is(#mrpTeamList,#bulkList,#homeAddrList) {max-height:none!important;height:auto!important;overflow:visible!important}
+</style><style id="mrpSettingsHeaderCleanup">
+#settingsPanel .mrp-settings-actions{flex-wrap:wrap;justify-content:flex-end}
+#settingsPanel .mrp-settings-actions .pr-entry,#settingsPanel .mrp-settings-actions #mrpSignOutBtn{margin:0!important;width:auto!important;min-width:0!important;height:34px!important;padding:0 12px!important;border-radius:9px!important;font-size:12px!important;white-space:nowrap}
+#settingsPanel .mrp-settings-actions .pr-entry{background:#0369a1!important;border:1px solid #38bdf8!important;color:#fff!important}
+#settingsPanel .mrp-settings-actions #mrpSignOutBtn{background:transparent!important;border:1px solid #64748b!important;color:#e2e8f0!important}
+#settingsPanel .mrp-settings-actions #mrpSignOutBtn:hover{background:#9f1239!important;color:#fff!important}
+@media(max-width:600px){#settingsPanel>div:first-child{flex-wrap:wrap}#settingsPanel .mrp-settings-actions{width:100%;justify-content:flex-start}#settingsPanel .mrp-settings-actions button:last-child{margin-left:auto}}
 </style></body></html>
