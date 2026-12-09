@@ -15635,6 +15635,9 @@ const panel=document.getElementById('settingsPanel');if(panel){const b=button(pa
 })();
 </script>
 <style id="mrpVisitCardCleanup">
+/* Hide audit metadata on visit cards only; retain audit records and history. */
+.mrp-visit-name > [data-aud], :is(#visitsTableBody,#todayTableBody,#yesterdayTableBody) .as-meta > .as-ini { display:none !important; }
+
 /* Keep the company name independent of the audit timestamp and duplicate file badge. */
 .mrp-visit-name { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:start; gap:4px 8px; min-width:0; width:100%; margin:3px 0 8px; }
 .mrp-visit-name > .route-check { grid-column:1; grid-row:1; flex-shrink:0; margin-top:3px; }
