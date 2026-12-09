@@ -7037,7 +7037,7 @@ Add New Stop
           <tr data-vid="${escapeHtml(item.id)}" class="hover:bg-slate-700/40 transition${item.inRoute === true ? ' route-on' : ''}">
             <td class="py-3.5 px-4">
               ${window.mrpFileChip ? window.mrpFileChip(item) : ''}
-              <div class="font-extrabold text-white text-xs flex items-start gap-2"><input type="checkbox" class="route-check" ${isOnRoute(item) ? 'checked' : ''} onchange="toggleRoute('${item.id}', this.checked)" aria-label="Add to my route list" title="Check to include this stop in your planned route"><span>${escapeHtml(item.businessName)}</span></div>
+              <div class="font-extrabold text-white text-xs mrp-visit-name"><input type="checkbox" class="route-check" ${isOnRoute(item) ? 'checked' : ''} onchange="toggleRoute('${item.id}', this.checked)" aria-label="Add to my route list" title="Check to include this stop in your planned route"><span>${escapeHtml(item.businessName)}</span></div>
               ${window.mrpRowMeta ? window.mrpRowMeta(item) : ''}
               ${item.clientName ? `<div class="cn-line-name">${escapeHtml(item.clientName)}</div>` : ''}
               ${item.clientRole ? `<div class="cn-line-role">${escapeHtml(item.clientRole)}</div>` : ''}
@@ -15634,4 +15634,15 @@ for(let i=0;i<chosen.length;i+=n){const b=page('Photo documentation'),grid=add('
 const panel=document.getElementById('settingsPanel');if(panel){const b=button(panel,'Create Photo Report',open);b.className='pr-entry';panel.insertBefore(b,panel.children[1]||null)}
 })();
 </script>
+<style id="mrpVisitCardCleanup">
+/* Keep the company name independent of the audit timestamp and duplicate file badge. */
+.mrp-visit-name { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:start; gap:4px 8px; min-width:0; width:100%; margin:3px 0 8px; }
+.mrp-visit-name > .route-check { grid-column:1; grid-row:1; flex-shrink:0; margin-top:3px; }
+.mrp-visit-name > span:not([data-aud]):not([data-filebadge]) { grid-column:2; grid-row:1; min-width:0; font-size:15px; line-height:1.3; word-break:normal; overflow-wrap:break-word; white-space:normal; }
+.mrp-visit-name > [data-aud] { grid-column:2; grid-row:2; margin-left:0 !important; white-space:normal !important; line-height:1.35; }
+.mrp-visit-name > [data-filebadge] { display:none !important; }
+:is(#visitsTableBody,#todayTableBody,#yesterdayTableBody) .as-meta { margin-bottom:8px; }
+:is(#visitsTableBody,#todayTableBody,#yesterdayTableBody) .cn-line-role { font-size:12px !important; line-height:1.4; }
+:is(#visitsTableBody,#todayTableBody,#yesterdayTableBody) .pill-row { margin-top:8px; }
+</style>
 </body></html>
