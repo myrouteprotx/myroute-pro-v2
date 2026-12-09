@@ -4566,7 +4566,7 @@ Add New Stop
     }
     function prevVisitsHtml(item) {
       const d = prevVisitDates(item);
-      const rows = d.length ? d.map(x => `<div class="pv-date">${x.slice(5, 7)}/${x.slice(8, 10)}/${x.slice(0, 4)}</div>`).join('') : '<div class="pv-none" title="No previous visits">NPV</div>';
+      const rows = d.length ? d.map(x => `<div class="pv-date">${x.slice(5, 7)}/${x.slice(8, 10)}/${x.slice(0, 4)}</div>`).join('') : '<div class="pv-none">No previous visits</div>';
       return `<div class="pv-label">Previous visits</div>${rows}`;
     }
     function getCurrentStatusSelect(item) {
