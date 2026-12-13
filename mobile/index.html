@@ -15507,4 +15507,18 @@ nav.addEventListener('click',e=>{const b=e.target.closest('button[data-page]');i
 more.addEventListener('click',e=>{const b=e.target.closest('button[data-target]');if(!b)return;more.hidden=true;if(b.dataset.target==='production'){click('tabBtnTracker');const p=by('projTiles');if(p)p.hidden=false;by('mobileProductionToggle')?.setAttribute('aria-expanded','true');by('projectsSection')?.scrollIntoView({block:'start'});}else click(b.dataset.target);});
 const projects=by('projectsSection'), tiles=by('projTiles');
 if(projects&&tiles){const b=document.createElement('button');b.id='mobileProductionToggle';b.type='button';b.textContent='Show / hide production details';b.setAttribute('aria-expanded','false');tiles.before(b);const mq=matchMedia('(max-width:767px)');function layout(){b.hidden=!mq.matches;tiles.hidden=mq.matches;b.setAttribute('aria-expanded',String(!tiles.hidden));}layout();mq.addEventListener('change',layout);b.addEventListener('click',()=>{tiles.hidden=!tiles.hidden;b.setAttribute('aria-expanded',String(!tiles.hidden));});}
-})();</script></body></html>
+})();</script><style id="mrpMobileMapPhase2">
+@media(max-width:767px){
+#routeMapView>section:first-child{display:flex;flex-direction:column;min-width:0;border-radius:16px}
+#routeMapView>section:first-child>div:first-child{order:0;padding:10px!important;gap:8px!important}
+#rmStage{order:1;height:65dvh!important;min-height:300px!important;max-height:680px!important;touch-action:none}
+#rmLegend{order:2;padding:8px!important;gap:6px!important}
+#rmCard{order:3;padding:12px!important;overflow-wrap:anywhere}
+#rmNear{order:4;padding:12px!important;overflow-wrap:anywhere}
+#rmBtnGroup{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:6px!important}
+#rmBtnGroup>a,#rmBtnGroup>button{min-height:44px;justify-content:center;text-align:center;white-space:normal}
+#rmMilesInput{font-size:16px!important}
+#rmStage .rm-ctrl button,#rmStyleBtn{min-height:44px;min-width:44px}
+#mobileMore[hidden],#mobileProductionToggle[hidden],#projTiles[hidden]{display:none!important}
+}
+</style></body></html>
