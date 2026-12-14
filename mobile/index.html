@@ -15521,4 +15521,25 @@ if(projects&&tiles){const b=document.createElement('button');b.id='mobileProduct
 #rmStage .rm-ctrl button,#rmStyleBtn{min-height:44px;min-width:44px}
 #mobileMore[hidden],#mobileProductionToggle[hidden],#projTiles[hidden]{display:none!important}
 }
-</style></body></html>
+</style><style id="mrpMobileVisitPhase3">
+@media(max-width:767px){
+#visitModal>div{padding:16px!important;overscroll-behavior:contain}
+#visitModalTop{top:-16px!important;margin:-16px -16px 0!important;padding:12px 16px!important}
+#visitModalTop button,#visitForm button:not(.hidden){min-height:44px}
+#visitForm input:not([type=hidden]):not([type=file]):not([type=checkbox]),#visitForm select,#visitForm textarea{font-size:16px!important;min-height:44px;max-width:100%}
+#visitForm textarea{min-height:120px}
+#visitForm .grid{grid-template-columns:minmax(0,1fr)!important}
+#visitsSection select{font-size:16px!important;min-height:44px;width:100%}
+#visitsSection #searchInput{min-height:44px}
+#mobileVisitJump{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#mobileVisitJump button{flex:1 1 30%;min-height:44px;border:1px solid #475569;border-radius:9px;color:#cbd5e1;background:#17243a;font-size:12px;font-weight:700}
+#visitForm :is(#businessName,#visitDate,#notes,#vpDropBox,#followUpDate){scroll-margin-top:190px}
+#mobileReportShortcut{display:block;width:100%;min-height:44px;border:1px solid #475569;border-radius:12px;background:#17243a;color:#67e8f9;font-weight:700}
+}
+@media(min-width:768px){#mobileVisitJump,#mobileReportShortcut{display:none}}
+</style><script id="mrpMobileVisitNavigation">(function(){
+const form=document.getElementById('visitForm'),top=document.getElementById('visitModalTop');
+if(form&&top){const bar=document.createElement('nav');bar.id='mobileVisitJump';bar.setAttribute('aria-label','Visit sections');
+for(const [label,id] of [['Contact','businessName'],['Visit','visitDate'],['Follow-up','followUpDate'],['Notes','notes'],['Photos','vpDropBox']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>document.getElementById(id)?.scrollIntoView({block:'start',behavior:'auto'}));bar.append(b);}top.append(bar);}
+const search=document.getElementById('topSearchWrap');if(search){const b=document.createElement('button');b.id='mobileReportShortcut';b.type='button';b.textContent='Open Report Studio';b.addEventListener('click',()=>document.getElementById('tabBtnReport')?.click());search.after(b);}
+})();</script></body></html>
