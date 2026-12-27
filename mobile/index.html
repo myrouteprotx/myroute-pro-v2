@@ -15542,4 +15542,35 @@ const form=document.getElementById('visitForm'),top=document.getElementById('vis
 if(form&&top){const bar=document.createElement('nav');bar.id='mobileVisitJump';bar.setAttribute('aria-label','Visit sections');
 for(const [label,id] of [['Contact','businessName'],['Visit','visitDate'],['Follow-up','followUpDate'],['Notes','notes'],['Photos','vpDropBox']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>document.getElementById(id)?.scrollIntoView({block:'start',behavior:'auto'}));bar.append(b);}top.append(bar);}
 const search=document.getElementById('topSearchWrap');if(search){const b=document.createElement('button');b.id='mobileReportShortcut';b.type='button';b.textContent='Open Report Studio';b.addEventListener('click',()=>document.getElementById('tabBtnReport')?.click());search.after(b);}
+})();</script><style id="mrpCompactHomeV1">
+@media(max-width:767px){
+#mrpCompactHome{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+#mrpCompactHome button{min-height:76px;border:1px solid #475569;border-radius:14px;background:#17243a;color:#f1f5f9;font-size:13px;font-weight:800;padding:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+#mrpCompactHome button.mrpPrimary{min-height:48px;background:#174775}
+#mrpCompactHome button.mrpAI{background:#34346b}
+#mrpCompactHome small{font-size:12px;color:#a5d8ff}
+#routeTrackerView.mrpCompactReady #mobileReportShortcut{display:none}
+#routeTrackerView.mrpCompactReady .mrpCompactHidden{display:none!important}
+#routeTrackerView.mrpCompactReady #vtiles.mrpPlacesOnly .vt-av,#routeTrackerView.mrpCompactReady #vtiles.mrpAddressOnly .vt-pl{display:none!important}
+}
+@media(min-width:768px){#mrpCompactHome{display:none!important}}
+</style><script id="mrpCompactHomeScript">(function(){
+const root=document.getElementById('routeTrackerView'),anchor=document.getElementById('topSearchWrap');if(!root||!anchor)return;
+const by=id=>document.getElementById(id),sections=['weekBanner','projectsSection','statCardsSection','radarSection','vtiles'];
+const grid=document.createElement('section');grid.id='mrpCompactHome';grid.setAttribute('aria-label','Mobile dashboard');
+function show(id,mode){const el=by(id);if(!el)return;el.classList.remove('mrpCompactHidden');if(id==='vtiles'){el.classList.toggle('mrpPlacesOnly',mode==='places');el.classList.toggle('mrpAddressOnly',mode==='address');}el.scrollIntoView({block:'start',behavior:'auto'});}
+function button(label,action,count,cls){const b=document.createElement('button');b.type='button';b.className=cls||'';b.textContent=label;b.addEventListener('click',action);if(count){const n=document.createElement('small');b.append(n);const src=by(count);if(src){const sync=()=>n.textContent=src.textContent;sync();new MutationObserver(sync).observe(src,{subtree:true,childList:true,characterData:true});}}grid.append(b);}
+button('＋ Add New Stop',()=>openModal(),null,'mrpPrimary');
+button('MyMarket AI',()=>alert('MyMarket AI is not connected yet.'),null,'mrpPrimary mrpAI');
+button("Today's Visits",()=>goToToday(),'statTodayVisits');
+button('Current Week',()=>show('weekBanner'));
+button('Plan My Route',()=>planRoute());
+button('Future Route',()=>rfOpen());
+button('Follow-Ups Due',()=>{show('radarSection');goToReachBacks();},'statFollowUpsDue');
+button('In Production',()=>show('projectsSection'),'projCount');
+button('Google Places',()=>show('vtiles','places'));
+button('Address Verification',()=>show('vtiles','address'));
+anchor.after(grid);root.classList.add('mrpCompactReady');sections.forEach(id=>by(id)?.classList.add('mrpCompactHidden'));
+const radar=by('radarSection');if(radar){const h=radar.querySelector('h2');if(h)h.textContent='Follow-Ups Due';}
+const q=by('queueBadgeCount');if(q){const rename=()=>{if(q.textContent.includes('delinquent'))q.textContent=q.textContent.replace('delinquent','overdue');};rename();new MutationObserver(rename).observe(q,{childList:true,subtree:true,characterData:true});}
 })();</script></body></html>
