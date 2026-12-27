@@ -2171,7 +2171,7 @@ html.mrp-role-user button[onclick^="editVisit"], html.mrp-role-user .act-wrap > 
                 Pro
               </span>
             </div>
-            <p class="text-xs text-slate-400 font-medium hidden sm:block">A better way to manage your market.</p>
+            <p class="text-xs text-slate-400 font-medium hidden sm:block">Manage smarter. Grow stronger.</p>
           </div>
         </div>
 
@@ -13523,7 +13523,7 @@ html.mrp-introing body > *:not(#mrpIntro):not(#mrpAuth):not(#mrpNewPw){visibilit
       try {
         var ss = window.speechSynthesis; if (!ss) return;
         function go2() {
-          var u = new SpeechSynthesisUtterance('MyMarket Pro. A better way to manage your market.'), vs = ss.getVoices() || [], pick = null;
+          var u = new SpeechSynthesisUtterance('MyMarket Pro. Manage smarter. Grow stronger.'), vs = ss.getVoices() || [], pick = null;
           var want = [/samantha/i, /aria/i, /jenny/i, /google us english/i, /zira/i, /karen/i, /serena/i, /moira/i, /tessa/i, /female/i];
           for (var i = 0; i < want.length && !pick; i++) pick = vs.filter(function (x) { return /^en/i.test(x.lang) && want[i].test(x.name); })[0];
           if (!pick) pick = vs.filter(function (x) { return /^en/i.test(x.lang); })[0];
