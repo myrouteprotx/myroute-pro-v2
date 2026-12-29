@@ -6690,7 +6690,7 @@ Add New Stop
     function outcomeBreakdownEmail(stops) {
       const rows = outcomeBreakdown(stops);
       const cell = r => `<td style="width: 50%; padding: 4px;"><table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid ${r.count ? '#cad4e2' : '#e2e8f0'}; border-radius: 8px;"><tr>`
-        + `<td style="padding: 7px 10px; font-size: 12px; font-weight: 700; color: ${r.count ? '#0f172a' : '#93a3b9'};"><span style="display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: ${r.color}; margin-right: 6px;"></span>${escapeHtml(r.status)}</td>`
+        + `<td style="padding: 7px 10px; font-size: 12px; font-weight: 700; color: ${r.count ? '#0f172a' : '#93a3b9'};"><span style="display: inline-block; width: 9px; height: 9px; border-radius: 50%; color: ${r.color}; margin-right: 6px;">●</span>${escapeHtml(r.status)}</td>`
         + `<td style="padding: 7px 10px; font-size: 14px; font-weight: 900; text-align: right; color: ${r.count ? '#0f172a' : '#93a3b9'};">${r.count}</td></tr></table></td>`;
       let trs = '';
       for (let i = 0; i < rows.length; i += 2) trs += `<tr>${cell(rows[i])}${rows[i + 1] ? cell(rows[i + 1]) : '<td style="width: 50%;"></td>'}</tr>`;
@@ -7500,13 +7500,13 @@ Add New Stop
 
       let rowsHtml = '';
       if (stops.length === 0) {
-        rowsHtml = `<tr><td colspan="5" style="padding: 16px; text-align: center; color: #64748b;">No visits logged for ${periodLabel}</td></tr>`;
+        rowsHtml = `<tr><td colspan="4" style="padding: 16px; text-align: center; color: #64748b;">No visits logged for ${periodLabel}</td></tr>`;
       } else {
         stops.forEach((s, idx) => {
           const outcomeStyle = getOutcomeBadgeForLight(s.visitStatus);
           const photoRow = emailPhotoRow(visitPhotoIds(s).map((pid, i, arr) => [pid, arr.length > 1 ? 'Front of building ' + (i + 1) : 'Front of building']).concat([[s.cardPhotoId, 'Business card']]));
           rowsHtml += `
-            <tr style="${(photoRow || managedItems(s).length) ? '' : 'border-bottom: 1px solid #e2e8f0; '}font-size: 12px;">
+            <tr style="font-size: 12px;">
               <td style="padding: 8px; vertical-align: top; overflow-wrap: anywhere;">
                 <strong style="color: #0f172a; font-size: 13px;">${idx + 1}. ${escapeHtml(s.businessName)}</strong><br>
                 ${groupChipLight(s, stops)}
@@ -7529,14 +7529,13 @@ Add New Stop
                 <strong style="color: #0f172a;">${s.followUpDate || 'None'}</strong><br>
                 <span style="color: #3d91ff; font-size: 11px; font-weight: bold;">Via ${escapeHtml(s.preferredContact || 'Phone')} (${s.priority || 'Med'})</span>
               </td>
-              <td style="padding: 8px; vertical-align: top; overflow-wrap: anywhere; color: #324256;">
-                ${s.notes ? `<em>"${escapeHtml(s.notes)}"</em>` : '<span style="color: #93a3b9;">No notes</span>'}
+            </tr>
+            <tr><td colspan="4" style="padding: 5px 8px 12px; border-bottom: 1px solid #e2e8f0; color:#324256; overflow-wrap:anywhere; white-space:normal;"><strong style="font-size:11px;">Visit notes:</strong> ${s.notes ? `<em>"${escapeHtml(s.notes)}"</em>` : '<span style="color: #93a3b9;">No notes</span>'}
                 ${getPrevNoteEmailHtml(s)}
                 ${(s.calls && s.calls.length) ? `<br><span style="color: #04a48f; font-size: 11px; font-weight: bold;">Calls: ${escapeHtml(s.calls.map(c => formatCallTime(c.at)).join('; '))}</span>` : ''}
-              </td>
-            </tr>
-            ${managedItems(s).length ? `<tr style="${photoRow ? '' : 'border-bottom: 1px solid #e2e8f0;'}"><td colspan="5" style="padding: 0 10px 12px 10px;"><div style="color: #475569; font-size: 11px; font-weight: bold; margin-bottom: 4px;">Manages:</div>${emailPropTable(s)}</td></tr>` : ''}
-            ${photoRow ? `<tr style="border-bottom: 1px solid #e2e8f0;"><td colspan="5" style="padding: 0 10px 12px 10px;">${photoRow}</td></tr>` : ''}
+</td></tr>
+            ${managedItems(s).length ? `<tr style="${photoRow ? '' : 'border-bottom: 1px solid #e2e8f0;'}"><td colspan="4" style="padding: 0 10px 12px 10px;"><div style="color: #475569; font-size: 11px; font-weight: bold; margin-bottom: 4px;">Manages:</div>${emailPropTable(s)}</td></tr>` : ''}
+            ${photoRow ? `<tr style="border-bottom: 1px solid #e2e8f0;"><td colspan="4" style="padding: 0 10px 12px 10px;">${photoRow}</td></tr>` : ''}
           `;
         });
       }
@@ -7591,11 +7590,11 @@ Add New Stop
             <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; table-layout: fixed; text-align: left;">
               <thead>
                 <tr style="background-color: #f1f4f9; color: #475569; font-size: 11px; font-weight: 800; text-transform: uppercase;">
-                  <th width="28%" style="width:28%; padding: 8px; border-bottom: 2px solid #cad4e2;">Business & Contact</th>
-                  <th width="12%" style="width:12%; padding: 8px; border-bottom: 2px solid #cad4e2;">Date</th>
-                  <th width="17%" style="width:17%; padding: 8px; border-bottom: 2px solid #cad4e2;">Outcome</th>
-                  <th width="18%" style="width:18%; padding: 8px; border-bottom: 2px solid #cad4e2;">Reach-Back</th>
-                  <th width="25%" style="width:25%; padding: 8px; border-bottom: 2px solid #cad4e2;">Notes</th>
+                  <th width="38%" style="width:38%; padding: 8px; border-bottom: 2px solid #cad4e2;">Business & Contact</th>
+                  <th width="16%" style="width:16%; padding: 8px; border-bottom: 2px solid #cad4e2;">Date</th>
+                  <th width="23%" style="width:23%; padding: 8px; border-bottom: 2px solid #cad4e2;">Outcome</th>
+                  <th width="23%" style="width:23%; padding: 8px; border-bottom: 2px solid #cad4e2;">Reach-Back</th>
+                  
                 </tr>
               </thead>
               <tbody>
@@ -8936,7 +8935,7 @@ Add New Stop
       const click = (vid && idx !== undefined) ? ` onclick="event.stopPropagation(); openPropPage('${escapeHtml(vid)}', ${idx})" role="button" style="cursor:pointer;` : ' style="';
       const contact = m.contact || '';
       const btn = (vid && idx !== undefined) ? `<button type="button" onclick="event.stopPropagation(); logPropVisit('${escapeHtml(vid)}', ${idx})" style="display:block;width:100%;margin:0 0 6px 0;padding:6px 8px;border-radius:8px;background:#b33c18;border:1px solid rgba(255,255,255,.6);color:#fff;font-size:11px;font-weight:900;cursor:pointer">+ Add as a new stop</button>` : '';
-      return `<div${click}border-radius:10px;padding:8px 10px;margin:0 0 6px 0;display:flex;flex-direction:column;${box}">${btn}<div style="color:${t1};font-weight:900;font-size:13px">${escapeHtml(m.name)}</div>`
+      return `<div${click}border-radius:10px;padding:8px 10px;margin:0 0 6px 0;${mode === "email" ? "display:block;" : "display:flex;flex-direction:column;"}${box}">${btn}<div style="color:${t1};font-weight:900;font-size:13px">${escapeHtml(m.name)}</div>`
         + (m.address ? `<div style="color:${t2};font-size:11px">${escapeHtml(m.address)}</div>` : '')
         + (m.phone ? `<div style="color:${t2};font-size:11px">${escapeHtml(m.phone)}</div>` : '')
         + (contact ? `<div style="color:${t2};font-size:11px">${m.contactRole || m.contactPhone || m.contactEmail ? 'Manager' : 'Contact'}: ${escapeHtml(contact)}${m.contactRole ? ' &middot; ' + escapeHtml(m.contactRole) : ''}</div>` : '')
@@ -11342,26 +11341,26 @@ Add New Stop
       if (!list.length) return '';
       const rows = list.map((f, i) => `
         <tr style="border-bottom: 1px solid #ffd6c9; font-size: 12px;">
-          <td style="padding: 10px; vertical-align: top;"><strong style="color:#0f172a;">${i + 1}. ${escapeHtml(f.streetAddress)}</strong>${f.insurance ? `<br><span style="color:#64748b; font-size:11px;">Insurance: ${escapeHtml(f.insurance)}</span>` : ''}${emailPhotos([[f.photoId, 'Property photo']])}</td>
-          <td style="padding: 10px; vertical-align: top; color:#324256;">
+          <td style="padding: 10px; vertical-align: top; overflow-wrap:anywhere;"><strong style="color:#0f172a;">${i + 1}. ${escapeHtml(f.streetAddress)}</strong>${f.insurance ? `<br><span style="color:#64748b; font-size:11px;">Insurance: ${escapeHtml(f.insurance)}</span>` : ''}${emailPhotos([[f.photoId, 'Property photo']])}</td>
+          <td style="padding: 10px; vertical-align: top; overflow-wrap:anywhere; color:#324256;">
             ${f.homeownerName ? `<strong>${escapeHtml(f.homeownerName)}</strong> <span style="color:#93a3b9;">(homeowner)</span><br>` : ''}
             ${f.ownerName ? `<strong>${escapeHtml(f.ownerName)}</strong> <span style="color:#93a3b9;">(property owner)</span><br>` : ''}
             ${f.phone ? `${escapeHtml(f.phone)}<br>` : ''}${f.email ? escapeHtml(f.email) : ''}
           </td>
-          <td style="padding: 10px; vertical-align: top; white-space: nowrap; color:#324256;">${escapeHtml(f.visitDate || '—')}</td>
-          <td style="padding: 10px; vertical-align: top;"><span style="display:inline-block; padding:4px 8px; border-radius:6px; font-size:10px; font-weight:bold; background:#ffe8e1; color:#9c3718;">${escapeHtml(f.outcome || 'No outcome yet')}</span></td>
-          <td style="padding: 10px; vertical-align: top; color:#324256;">${f.notes ? `<em>"${escapeHtml(f.notes)}"</em>` : '<span style="color:#93a3b9;">No notes</span>'}</td>
+          <td style="padding: 10px; vertical-align: top; overflow-wrap:anywhere; white-space: normal; color:#324256;">${escapeHtml(f.visitDate || '—')}</td>
+          <td style="padding: 10px; vertical-align: top; overflow-wrap:anywhere;"><span style="display:inline-block; padding:4px 8px; border-radius:6px; font-size:10px; font-weight:bold; background:#ffe8e1; color:#9c3718;">${escapeHtml(f.outcome || 'No outcome yet')}</span></td>
+          <td style="padding: 10px; vertical-align: top; overflow-wrap:anywhere; color:#324256;">${f.notes ? `<em>"${escapeHtml(f.notes)}"</em>` : '<span style="color:#93a3b9;">No notes</span>'}</td>
         </tr>`).join('');
       return `
           <div style="padding: 20px 20px 0 20px;">
             <h3 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 800; color: #bd3f18; text-transform: uppercase; letter-spacing: 0.5px;">Fire Scene Visits (${list.length})</h3>
-            <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; text-align: left;">
+            <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; table-layout: fixed; text-align: left;">
               <thead><tr style="background-color: #fef2f2; color: #9c3718; font-size: 11px; font-weight: 800; text-transform: uppercase;">
-                <th style="padding: 10px; border-bottom: 2px solid #feb8a3;">Fire Address</th>
-                <th style="padding: 10px; border-bottom: 2px solid #feb8a3;">Owner / Contact</th>
-                <th style="padding: 10px; border-bottom: 2px solid #feb8a3;">Date</th>
-                <th style="padding: 10px; border-bottom: 2px solid #feb8a3;">Outcome</th>
-                <th style="padding: 10px; border-bottom: 2px solid #feb8a3;">Notes</th>
+                <th width="25%" style="padding: 10px; border-bottom: 2px solid #feb8a3;">Fire Address</th>
+                <th width="22%" style="padding: 10px; border-bottom: 2px solid #feb8a3;">Owner / Contact</th>
+                <th width="12%" style="padding: 10px; border-bottom: 2px solid #feb8a3;">Date</th>
+                <th width="16%" style="padding: 10px; border-bottom: 2px solid #feb8a3;">Outcome</th>
+                <th width="25%" style="padding: 10px; border-bottom: 2px solid #feb8a3;">Notes</th>
               </tr></thead>
               <tbody>${rows}</tbody>
             </table>
@@ -11764,26 +11763,26 @@ Add New Stop
       if (!list.length) return '';
       const rows = list.map((f, i) => `
         <tr style="border-bottom: 1px solid #b8d7ff; font-size: 12px;">
-          <td style="padding: 10px; vertical-align: top;"><strong style="color:#0f172a;">${i + 1}. ${escapeHtml(f.streetAddress)}</strong>${f.insurance ? `<br><span style="color:#64748b; font-size:11px;">Insurance: ${escapeHtml(f.insurance)}</span>` : ''}${emailPhotos([[f.photoId, 'Property photo']])}</td>
-          <td style="padding: 10px; vertical-align: top; color:#324256;">
+          <td style="padding: 10px; vertical-align: top; overflow-wrap:anywhere;"><strong style="color:#0f172a;">${i + 1}. ${escapeHtml(f.streetAddress)}</strong>${f.insurance ? `<br><span style="color:#64748b; font-size:11px;">Insurance: ${escapeHtml(f.insurance)}</span>` : ''}${emailPhotos([[f.photoId, 'Property photo']])}</td>
+          <td style="padding: 10px; vertical-align: top; overflow-wrap:anywhere; color:#324256;">
             ${f.homeownerName ? `<strong>${escapeHtml(f.homeownerName)}</strong> <span style="color:#93a3b9;">(homeowner)</span><br>` : ''}
             ${f.ownerName ? `<strong>${escapeHtml(f.ownerName)}</strong> <span style="color:#93a3b9;">(property owner)</span><br>` : ''}
             ${f.phone ? `${escapeHtml(f.phone)}<br>` : ''}${f.email ? escapeHtml(f.email) : ''}
           </td>
-          <td style="padding: 10px; vertical-align: top; white-space: nowrap; color:#324256;">${escapeHtml(f.visitDate || '—')}</td>
-          <td style="padding: 10px; vertical-align: top;"><span style="display:inline-block; padding:4px 8px; border-radius:6px; font-size:10px; font-weight:bold; background:#dfedff; color:#043d88;">${escapeHtml(f.outcome || 'No outcome yet')}</span></td>
-          <td style="padding: 10px; vertical-align: top; color:#324256;">${f.notes ? `<em>"${escapeHtml(f.notes)}"</em>` : '<span style="color:#93a3b9;">No notes</span>'}</td>
+          <td style="padding: 10px; vertical-align: top; overflow-wrap:anywhere; white-space: normal; color:#324256;">${escapeHtml(f.visitDate || '—')}</td>
+          <td style="padding: 10px; vertical-align: top; overflow-wrap:anywhere;"><span style="display:inline-block; padding:4px 8px; border-radius:6px; font-size:10px; font-weight:bold; background:#dfedff; color:#043d88;">${escapeHtml(f.outcome || 'No outcome yet')}</span></td>
+          <td style="padding: 10px; vertical-align: top; overflow-wrap:anywhere; color:#324256;">${f.notes ? `<em>"${escapeHtml(f.notes)}"</em>` : '<span style="color:#93a3b9;">No notes</span>'}</td>
         </tr>`).join('');
       return `
           <div style="padding: 20px 20px 0 20px;">
             <h3 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 800; color: #0047a4; text-transform: uppercase; letter-spacing: 0.5px;">Water Loss Visits (${list.length})</h3>
-            <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; text-align: left;">
+            <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; table-layout: fixed; text-align: left;">
               <thead><tr style="background-color: #f0f9ff; color: #043d88; font-size: 11px; font-weight: 800; text-transform: uppercase;">
-                <th style="padding: 10px; border-bottom: 2px solid #7ae9ff;">Loss Address</th>
-                <th style="padding: 10px; border-bottom: 2px solid #7ae9ff;">Owner / Contact</th>
-                <th style="padding: 10px; border-bottom: 2px solid #7ae9ff;">Date</th>
-                <th style="padding: 10px; border-bottom: 2px solid #7ae9ff;">Outcome</th>
-                <th style="padding: 10px; border-bottom: 2px solid #7ae9ff;">Notes</th>
+                <th width="25%" style="padding: 10px; border-bottom: 2px solid #7ae9ff;">Loss Address</th>
+                <th width="22%" style="padding: 10px; border-bottom: 2px solid #7ae9ff;">Owner / Contact</th>
+                <th width="12%" style="padding: 10px; border-bottom: 2px solid #7ae9ff;">Date</th>
+                <th width="16%" style="padding: 10px; border-bottom: 2px solid #7ae9ff;">Outcome</th>
+                <th width="25%" style="padding: 10px; border-bottom: 2px solid #7ae9ff;">Notes</th>
               </tr></thead>
               <tbody>${rows}</tbody>
             </table>
@@ -12186,26 +12185,26 @@ Add New Stop
       if (!list.length) return '';
       const rows = list.map((f, i) => `
         <tr style="border-bottom: 1px solid #a5f5ea; font-size: 12px;">
-          <td style="padding: 10px; vertical-align: top;"><strong style="color:#0f172a;">${i + 1}. ${escapeHtml(f.streetAddress)}</strong>${f.insurance ? `<br><span style="color:#64748b; font-size:11px;">Insurance: ${escapeHtml(f.insurance)}</span>` : ''}${emailPhotos([[f.photoId, 'Property photo']])}</td>
-          <td style="padding: 10px; vertical-align: top; color:#324256;">
+          <td style="padding: 10px; vertical-align: top; overflow-wrap:anywhere;"><strong style="color:#0f172a;">${i + 1}. ${escapeHtml(f.streetAddress)}</strong>${f.insurance ? `<br><span style="color:#64748b; font-size:11px;">Insurance: ${escapeHtml(f.insurance)}</span>` : ''}${emailPhotos([[f.photoId, 'Property photo']])}</td>
+          <td style="padding: 10px; vertical-align: top; overflow-wrap:anywhere; color:#324256;">
             ${f.homeownerName ? `<strong>${escapeHtml(f.homeownerName)}</strong> <span style="color:#93a3b9;">(homeowner)</span><br>` : ''}
             ${f.ownerName ? `<strong>${escapeHtml(f.ownerName)}</strong> <span style="color:#93a3b9;">(property owner)</span><br>` : ''}
             ${f.phone ? `${escapeHtml(f.phone)}<br>` : ''}${f.email ? escapeHtml(f.email) : ''}
           </td>
-          <td style="padding: 10px; vertical-align: top; white-space: nowrap; color:#324256;">${escapeHtml(f.visitDate || '—')}</td>
-          <td style="padding: 10px; vertical-align: top;"><span style="display:inline-block; padding:4px 8px; border-radius:6px; font-size:10px; font-weight:bold; background:#d0fbf5; color:#046155;">${escapeHtml(f.outcome || 'No outcome yet')}</span></td>
-          <td style="padding: 10px; vertical-align: top; color:#324256;">${f.notes ? `<em>"${escapeHtml(f.notes)}"</em>` : '<span style="color:#93a3b9;">No notes</span>'}</td>
+          <td style="padding: 10px; vertical-align: top; overflow-wrap:anywhere; white-space: normal; color:#324256;">${escapeHtml(f.visitDate || '—')}</td>
+          <td style="padding: 10px; vertical-align: top; overflow-wrap:anywhere;"><span style="display:inline-block; padding:4px 8px; border-radius:6px; font-size:10px; font-weight:bold; background:#d0fbf5; color:#046155;">${escapeHtml(f.outcome || 'No outcome yet')}</span></td>
+          <td style="padding: 10px; vertical-align: top; overflow-wrap:anywhere; color:#324256;">${f.notes ? `<em>"${escapeHtml(f.notes)}"</em>` : '<span style="color:#93a3b9;">No notes</span>'}</td>
         </tr>`).join('');
       return `
           <div style="padding: 20px 20px 0 20px;">
             <h3 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 800; color: #017b6b; text-transform: uppercase; letter-spacing: 0.5px;">Company Leads (${list.length})</h3>
-            <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; text-align: left;">
+            <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; table-layout: fixed; text-align: left;">
               <thead><tr style="background-color: #ecfdfb; color: #046155; font-size: 11px; font-weight: 800; text-transform: uppercase;">
-                <th style="padding: 10px; border-bottom: 2px solid #6bead9;">Property Address</th>
-                <th style="padding: 10px; border-bottom: 2px solid #6bead9;">Owner / Contact</th>
-                <th style="padding: 10px; border-bottom: 2px solid #6bead9;">Date</th>
-                <th style="padding: 10px; border-bottom: 2px solid #6bead9;">Outcome</th>
-                <th style="padding: 10px; border-bottom: 2px solid #6bead9;">Notes</th>
+                <th width="25%" style="padding: 10px; border-bottom: 2px solid #6bead9;">Property Address</th>
+                <th width="22%" style="padding: 10px; border-bottom: 2px solid #6bead9;">Owner / Contact</th>
+                <th width="12%" style="padding: 10px; border-bottom: 2px solid #6bead9;">Date</th>
+                <th width="16%" style="padding: 10px; border-bottom: 2px solid #6bead9;">Outcome</th>
+                <th width="25%" style="padding: 10px; border-bottom: 2px solid #6bead9;">Notes</th>
               </tr></thead>
               <tbody>${rows}</tbody>
             </table>
