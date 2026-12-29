@@ -7507,7 +7507,7 @@ Add New Stop
           const photoRow = emailPhotoRow(visitPhotoIds(s).map((pid, i, arr) => [pid, arr.length > 1 ? 'Front of building ' + (i + 1) : 'Front of building']).concat([[s.cardPhotoId, 'Business card']]));
           rowsHtml += `
             <tr style="${(photoRow || managedItems(s).length) ? '' : 'border-bottom: 1px solid #e2e8f0; '}font-size: 12px;">
-              <td style="padding: 12px 10px; vertical-align: top;">
+              <td style="padding: 8px; vertical-align: top; overflow-wrap: anywhere;">
                 <strong style="color: #0f172a; font-size: 13px;">${idx + 1}. ${escapeHtml(s.businessName)}</strong><br>
                 ${groupChipLight(s, stops)}
                 <span style="color: #475569; font-weight: 600;">${escapeHtml(s.clientName)}</span> 
@@ -7516,20 +7516,20 @@ Add New Stop
                 ${s.phone ? `<br><span style="color: #324256; font-size: 11px;">📞 ${escapeHtml(s.phone)}</span>` : ''}
                 ${s.email ? `<br><span style="color: #324256; font-size: 11px;">✉️ ${escapeHtml(s.email)}</span>` : ''}
               </td>
-              <td style="padding: 12px 10px; vertical-align: top; white-space: nowrap; color: #324256;">
+              <td style="padding: 8px; vertical-align: top; white-space: normal; overflow-wrap: anywhere; color: #324256;">
                 ${s.visitDate || '—'}
               </td>
-              <td style="padding: 12px 10px; vertical-align: top; white-space: nowrap;">
+              <td style="padding: 8px; vertical-align: top; white-space: normal; overflow-wrap: anywhere;">
                 ${(!s.visitResult || String(s.visitResult).trim().toLowerCase() !== String(s.visitStatus || "").trim().toLowerCase()) ? `<span style="display: inline-block; padding: 4px 8px; border-radius: 6px; font-size: 10px; ${outcomeStyle}">
                   ${escapeHtml(s.visitStatus)}
                 </span>` : ''}
                 ${s.visitResult ? `<br><span style="color: #475569; font-size: 11px;">${escapeHtml(s.visitResult)}</span>` : ''}
               </td>
-              <td style="padding: 12px 10px; vertical-align: top; white-space: nowrap;">
+              <td style="padding: 8px; vertical-align: top; white-space: normal; overflow-wrap: anywhere;">
                 <strong style="color: #0f172a;">${s.followUpDate || 'None'}</strong><br>
                 <span style="color: #3d91ff; font-size: 11px; font-weight: bold;">Via ${escapeHtml(s.preferredContact || 'Phone')} (${s.priority || 'Med'})</span>
               </td>
-              <td style="padding: 12px 10px; vertical-align: top; color: #324256;">
+              <td style="padding: 8px; vertical-align: top; overflow-wrap: anywhere; color: #324256;">
                 ${s.notes ? `<em>"${escapeHtml(s.notes)}"</em>` : '<span style="color: #93a3b9;">No notes</span>'}
                 ${getPrevNoteEmailHtml(s)}
                 ${(s.calls && s.calls.length) ? `<br><span style="color: #04a48f; font-size: 11px; font-weight: bold;">Calls: ${escapeHtml(s.calls.map(c => formatCallTime(c.at)).join('; '))}</span>` : ''}
@@ -7542,9 +7542,9 @@ Add New Stop
       }
 
       return `
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 760px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,0.06);">
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; width: 100%; max-width: 1080px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,0.06);">
           <!-- Colorful Hero Header -->
-          <div style="background: linear-gradient(135deg, #05060f 0%, #0c3770 50%, #0f62ce 100%); padding: 26px; color: #ffffff;">
+          <div style="background-color: #0c3770; padding: 26px; color: #ffffff;">
             <div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #ffa185; text-transform: uppercase; margin-bottom: 6px;">
               ${document.getElementById('repCompanyName').value.trim() ? escapeHtml(document.getElementById('repCompanyName').value.trim()) + ' • ' : ''}MyMarket Pro • ${reportCadence.toUpperCase()} REPORT
             </div>
@@ -7579,23 +7579,23 @@ Add New Stop
           </div>
 
           ${outcomeBreakdownEmail(stops)}
-          ${fireEmailSection()}
-          ${waterEmailSection()}
-          ${pcwEmailSection()}
+          ${reportCadence === "visit" ? "" : fireEmailSection()}
+          ${reportCadence === "visit" ? "" : waterEmailSection()}
+          ${reportCadence === "visit" ? "" : pcwEmailSection()}
 
           <!-- Stops Table -->
           <div style="padding: 20px;">
             <h3 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 800; color: #1d2a3c; text-transform: uppercase; letter-spacing: 0.5px;">
               Route Manifest & Outreach (${stops.length} stops)
             </h3>
-            <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; text-align: left;">
+            <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; table-layout: fixed; text-align: left;">
               <thead>
                 <tr style="background-color: #f1f4f9; color: #475569; font-size: 11px; font-weight: 800; text-transform: uppercase;">
-                  <th style="padding: 10px; border-bottom: 2px solid #cad4e2;">Business & Contact</th>
-                  <th style="padding: 10px; border-bottom: 2px solid #cad4e2;">Date</th>
-                  <th style="padding: 10px; border-bottom: 2px solid #cad4e2;">Outcome</th>
-                  <th style="padding: 10px; border-bottom: 2px solid #cad4e2;">Reach-Back</th>
-                  <th style="padding: 10px; border-bottom: 2px solid #cad4e2;">Notes</th>
+                  <th width="28%" style="width:28%; padding: 8px; border-bottom: 2px solid #cad4e2;">Business & Contact</th>
+                  <th width="12%" style="width:12%; padding: 8px; border-bottom: 2px solid #cad4e2;">Date</th>
+                  <th width="17%" style="width:17%; padding: 8px; border-bottom: 2px solid #cad4e2;">Outcome</th>
+                  <th width="18%" style="width:18%; padding: 8px; border-bottom: 2px solid #cad4e2;">Reach-Back</th>
+                  <th width="25%" style="width:25%; padding: 8px; border-bottom: 2px solid #cad4e2;">Notes</th>
                 </tr>
               </thead>
               <tbody>
