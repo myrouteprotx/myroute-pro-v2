@@ -7109,7 +7109,7 @@ Add New Stop
       const select = document.getElementById('repVisitChoice');
       select.replaceChildren(new Option('Select a visit', ''));
       if (q) {
-        const matches = window.mrpUniversalFind(q).filter(hit => hit.k === 'visit').map(hit => hit.v);
+        const exact = visits.filter(v => String(v.fileNo || '') === q); const matches = exact.length ? exact : window.mrpUniversalFind(q).filter(hit => hit.k === 'visit').map(hit => hit.v);
         matches.forEach(v => select.add(new Option((v.fileNo ? '#' + v.fileNo + ' — ' : '') + (v.businessName || '') + ' — ' + (v.visitDate || ''), v.id)));
         if (matches.length === 1) select.value = matches[0].id;
       }
@@ -15199,7 +15199,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
     var clear=panel.querySelector('[data-clear-recent]'); if(clear){clear.addEventListener('mousedown',function(e){e.preventDefault();});clear.addEventListener('click',function(){writeRecent([]);show(el);});}
     Array.prototype.forEach.call(panel.querySelectorAll('button[data-fid]'), function (b) {
       b.addEventListener('mousedown', function (e) { e.preventDefault(); });
-      b.addEventListener('click', function () { var k = b.getAttribute('data-fk'), id = b.getAttribute('data-fid'); hide(); try { detailOrigin = 'home'; } catch (e) {} try { openDetail(k, id); } catch (e) {} });
+      b.addEventListener('click', function () { var k = b.getAttribute('data-fk'), id = b.getAttribute('data-fid'); hide(); if (cur && cur.id === 'repSearch' && reportCadence === 'visit' && k === 'visit') { var v = visits.find(function(x){return String(x.id)===id;}); if(v){document.getElementById('repSearch').value=''; document.getElementById('repVisitLookup').value=String(v.fileNo || v.businessName); findReportVisit(); var sel=document.getElementById('repVisitChoice'); if(!Array.from(sel.options).some(function(o){return o.value===id;}))sel.add(new Option(v.businessName,id)); sel.value=id; renderVibrantReport();} return; } try { detailOrigin = 'home'; } catch (e) {} try { openDetail(k, id); } catch (e) {} });
     });
   }
   document.addEventListener('input', function (e) { var el = e.target; if (el && IDS.indexOf(el.id) >= 0 && (document.activeElement === el || !cur)) show(el); }, true);
