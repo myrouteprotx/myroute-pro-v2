@@ -1559,8 +1559,8 @@ body.mrp-modal-open *{animation-play-state:paused !important}
     @media screen and (min-width: 561px) { .mm-back { display: none !important; } }
     /* Text and boxes 3% larger across the app */
     header, main { zoom: 1.03; }
-    /* Desktop default display about 90% of before (set to 1 to undo). Browser zoom is not touched. */
-    @media (min-width:1024px) and (pointer:fine) { html { zoom: .9; } }
+    /* Desktop default display at 110%. Browser zoom is not touched; mobile is unchanged. */
+    @media (min-width:1024px) and (pointer:fine) { html { zoom: 1.1; } }
 
     /* Date pickers match the dark theme so the calendar icon is visible */
     input[type="date"], input[type="week"] { color-scheme: dark; }
