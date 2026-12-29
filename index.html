@@ -7438,28 +7438,29 @@ Add New Stop
     }
     // Swaps every photo link for an embedded copy so the pictures travel with the pasted email
     async function embedEmailPhotos(html) {
-      const ids = Array.from(new Set(Array.from(html.matchAll(/src="\/_blob\/([^"]+)"/g)).map(m => m[1])));
-      let out = html;
-      let failed = 0;
-      for (const id of ids) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const images = Array.from(doc.querySelectorAll('img[src^="/_blob/"]'));
+      const ids = new Set(), failures = new Set();
+      for (const img of images) {
+        const id = img.getAttribute('src').slice(7);
         try {
-          const framed = await blobToEmbeddedImage(id, true);
-          const url = await blobToEmbeddedImage(id);
-          out = out.replace(/<img\b[^>]*>/g, tag => tag.includes(`src="/_blob/${id}"`) ? tag.replace(`src="/_blob/${id}"`, `src="${tag.includes('height="113"') ? framed : url}"`) : tag);
+          const framed = img.getAttribute('height') === '113';
+          img.setAttribute('src', await blobToEmbeddedImage(id, framed));
+          ids.add(id);
         } catch (e) {
-          failed++;
-          // A photo that cannot be read is left out rather than sent as a broken picture
-          const wrapStart = '<span style="display: inline-block; vertical-align: top; margin: 0 8px 6px 0;">';
-          const at = out.indexOf(`<img src="/_blob/${id}"`);
-          if (at >= 0) {
-            const from = out.lastIndexOf(wrapStart, at);
-            const to = out.indexOf('</span></span>', at);
-            if (from >= 0 && to > at) out = out.slice(0, from) + out.slice(to + '</span></span>'.length);
+          failures.add(id);
+          const parent = img.parentElement;
+          if (parent && (parent.tagName === 'TD' || parent.tagName === 'SPAN') && parent.querySelectorAll('img').length === 1) {
+            const label = img.getAttribute('alt') || 'Photo';
+            parent.textContent = label + ' — image unavailable';
+            parent.style.color = '#64748b';
+            parent.style.fontSize = '11px';
+          } else {
+            img.replaceWith(doc.createTextNode('Image unavailable'));
           }
-          out = out.replace(new RegExp('<img src="/_blob/' + id + '"[^>]*>', 'g'), '');
         }
       }
-      return { html: out, count: ids.length - failed, failed };
+      return { html: doc.body.innerHTML, count: ids.size, failed: failures.size };
     }
 
     // Tidy the typed summary: brand spelling, spacing, capital letters, closing period
@@ -7682,7 +7683,7 @@ Add New Stop
         const emb = await embedEmailPhotos(htmlContent);
         htmlContent = emb.html;
         if (emb.count) photoNote = ` with ${emb.count} photo${emb.count === 1 ? '' : 's'}`;
-        if (emb.failed) photoNote += ` (${emb.failed} could not be read)`;
+        if (emb.failed) photoNote += ` (${emb.failed} images unavailable; check the source visit files)`;
       } catch (e) { /* send the report without pictures */ }
       htmlContent = markNoProof(htmlContent);
 
