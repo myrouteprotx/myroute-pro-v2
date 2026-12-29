@@ -2886,7 +2886,7 @@ Add New Stop
         <!-- Report Configurations Bar -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
           <!-- Dynamic Cadence Picker: Date or Week -->
-          <div id="visitPickerWrapper" class="hidden"><label for="repVisitLookup" class="block text-xs font-bold text-slate-300 mb-1">File number or business name</label><input id="repVisitLookup" type="search" autocomplete="off" placeholder="e.g. 1830 or Advantage Property Management" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white" oninput="findReportVisit()"><select id="repVisitChoice" aria-label="Select matching visit" class="w-full mt-2 px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white" onchange="renderVibrantReport()"><option value="">Select a visit</option></select></div>
+          <div id="visitPickerWrapper" class="hidden"><label for="repVisitLookup" class="block text-xs font-bold text-slate-300 mb-1">Search visit files</label><input id="repVisitLookup" type="search" autocomplete="off" placeholder="Search file #, business, contact, address, phone, email..." class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white" oninput="findReportVisit()"><select id="repVisitChoice" aria-label="Select matching visit" class="w-full mt-2 px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white" onchange="renderVibrantReport()"><option value="">Select a visit</option></select></div>
           <div id="dailyPickerWrapper">
             <label class="block text-[11px] font-bold text-slate-400 mb-1">Target Report Date</label>
             <input type="date" id="repDateSelector" class="w-full text-xs px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white font-extrabold focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -7109,7 +7109,7 @@ Add New Stop
       const select = document.getElementById('repVisitChoice');
       select.replaceChildren(new Option('Select a visit', ''));
       if (q) {
-        const matches = visits.filter(v => String(v.fileNo || '') === q || String(v.businessName || '').toLowerCase().includes(q));
+        const matches = window.mrpUniversalFind(q).filter(hit => hit.k === 'visit').map(hit => hit.v);
         matches.forEach(v => select.add(new Option((v.fileNo ? '#' + v.fileNo + ' — ' : '') + (v.businessName || '') + ' — ' + (v.visitDate || ''), v.id)));
         if (matches.length === 1) select.value = matches[0].id;
       }
@@ -15167,6 +15167,7 @@ document.addEventListener('click', function (e) { if (e.target && e.target.close
   function universalFind(q) {
     return everything().map(function(x){return {k:x.k,v:x.v,r:rank(x.v,q)};}).filter(function(x){return x.r>=0;}).sort(function(a,b){return a.r-b.r || nm(a.v).localeCompare(nm(b.v));});
   }
+  window.mrpUniversalFind = universalFind;
   /* ---- result panel under whichever property search bar is being typed in ---- */
   var IDS = ['topSearch', 'searchInput', 'fireSearch', 'waterSearch', 'pcwSearch', 'repSearch'], panel = null, cur = null;
   function hide() { if (panel) { panel.remove(); panel = null; } }
