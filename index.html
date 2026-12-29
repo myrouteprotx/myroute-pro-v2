@@ -2859,6 +2859,7 @@ Add New Stop
             <button id="btnModeWeekly" onclick="setReportCadence('weekly')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-300 hover:text-white">
               Weekly Report
             </button>
+            <button id="btnModeVisit" type="button" onclick="setReportCadence('visit')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white">Create Visit Report</button>
           </div>
         </div>
 
@@ -2885,6 +2886,7 @@ Add New Stop
         <!-- Report Configurations Bar -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
           <!-- Dynamic Cadence Picker: Date or Week -->
+          <div id="visitPickerWrapper" class="hidden"><label for="repVisitLookup" class="block text-xs font-bold text-slate-300 mb-1">File number or business name</label><input id="repVisitLookup" type="search" autocomplete="off" placeholder="e.g. 1830 or Advantage Property Management" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white" oninput="findReportVisit()"><select id="repVisitChoice" aria-label="Select matching visit" class="w-full mt-2 px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white" onchange="renderVibrantReport()"><option value="">Select a visit</option></select></div>
           <div id="dailyPickerWrapper">
             <label class="block text-[11px] font-bold text-slate-400 mb-1">Target Report Date</label>
             <input type="date" id="repDateSelector" class="w-full text-xs px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white font-extrabold focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -7102,6 +7104,17 @@ Add New Stop
       lucide.createIcons();
     }
 
+    function findReportVisit() {
+      const q = document.getElementById('repVisitLookup').value.trim().toLowerCase().replace(/^#/, '');
+      const select = document.getElementById('repVisitChoice');
+      select.replaceChildren(new Option('Select a visit', ''));
+      if (q) {
+        const matches = visits.filter(v => String(v.fileNo || '') === q || String(v.businessName || '').toLowerCase().includes(q));
+        matches.forEach(v => select.add(new Option((v.fileNo ? '#' + v.fileNo + ' — ' : '') + (v.businessName || '') + ' — ' + (v.visitDate || ''), v.id)));
+        if (matches.length === 1) select.value = matches[0].id;
+      }
+      renderVibrantReport();
+    }
     function setReportCadence(cadence) {
       reportCadence = cadence;
       const btnDaily = document.getElementById('btnModeDaily');
@@ -7110,6 +7123,17 @@ Add New Stop
       const weeklyPicker = document.getElementById('weeklyPickerWrapper');
       const reportModeBadge = document.getElementById('reportModeBadge');
 
+      const visitMode = cadence === 'visit';
+      document.getElementById('visitPickerWrapper').classList.toggle('hidden', !visitMode);
+      document.getElementById('btnModeVisit').className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold ' + (visitMode ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:text-white');
+      if (visitMode) {
+        btnDaily.className = btnWeekly.className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white';
+        dailyPicker.classList.add('hidden');
+        weeklyPicker.classList.add('hidden');
+        reportModeBadge.textContent = 'Individual Visit';
+        findReportVisit();
+        return;
+      }
       if (cadence === 'daily') {
         btnDaily.className = "px-3.5 py-1.5 rounded-xl text-xs font-black transition-all bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md";
         btnWeekly.className = "px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-300 hover:text-white";
@@ -7240,6 +7264,11 @@ Add New Stop
     }
 
     function getActiveReportStops() {
+      if (reportCadence === 'visit') {
+        const id = document.getElementById('repVisitChoice').value;
+        const selected = id ? visits.find(v => String(v.id) === id) : null;
+        return { stops: selected ? [selected] : [], periodLabel: selected ? (selected.visitDate || '') : 'Select a visit', titleText: 'Individual Visit Report', badgeText: 'MyMarket Pro Visit Report' };
+      }
       if (reportCadence === 'daily') {
         const selectedDate = document.getElementById('repDateSelector').value || todayString;
         return {
@@ -7283,7 +7312,7 @@ Add New Stop
 
       // 4 Colorful Metric Boxes
       document.getElementById('repBoxVisits').textContent = stops.length;
-      document.getElementById('lblBoxVisitsSubtitle').textContent = reportCadence === 'daily' ? 'Field stops today' : 'Total weekly route visits';
+      document.getElementById('lblBoxVisitsSubtitle').textContent = reportCadence === 'visit' ? 'Selected visit' : reportCadence === 'daily' ? 'Field stops today' : 'Total weekly route visits';
       document.getElementById('repBoxHotLeads').textContent = hotLeads.length;
       document.getElementById('repBoxReachBacks').textContent = followUpsScheduled.length;
       document.getElementById('repBoxGatekeeper').textContent = gatekeeperStops.length;
@@ -7291,7 +7320,7 @@ Add New Stop
       renderOutcomeBreakdown(stops);
 
       // Table & Heading
-      document.getElementById('repTableHeading').textContent = reportCadence === 'daily' 
+      document.getElementById('repTableHeading').textContent = reportCadence === 'visit' ? 'Selected Business Visit' : reportCadence === 'daily' 
         ? 'Daily Client Route Visits & Outreach Log' 
         : 'Weekly Consolidated Route Manifest & Outreach';
 
