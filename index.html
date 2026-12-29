@@ -4032,7 +4032,8 @@ Add New Stop
   </div>
 
   <!-- Background watermark -->
-  <div class="no-print" aria-hidden="true" style="position: fixed; inset: 2.5%; z-index: 20; pointer-events: none; background: url('mymarket-logo.png?v=1') center center / contain no-repeat; mix-blend-mode:multiply; opacity: 0.25;"></div>
+  <style>body:has(#routeMapView:not(.hidden)) #mrpBackgroundWatermark { display: none !important; }</style>
+  <div id="mrpBackgroundWatermark" class="no-print" aria-hidden="true" style="position: fixed; inset: 2.5%; z-index: 20; pointer-events: none; background: url('mymarket-logo.png?v=1') center center / contain no-repeat; mix-blend-mode:multiply; opacity: 0.25;"></div>
 
   <!-- Notification Toast -->
   <div class="no-print mobile-settings-link" style="text-align:center;padding:18px 0 28px"><button type="button" onclick="openSettings()" style="color:#93a3b9;font-size:12px;font-weight:700;text-decoration:underline;background:none;border:0">Settings</button></div>
