@@ -7360,9 +7360,9 @@ Add New Stop
                 </span>
               </td>
               <td class="py-3 px-4 whitespace-nowrap">
-                <span class="inline-block px-2.5 py-1 rounded-lg text-[10px]" style="${outcomeStyle}">
+                ${(!item.visitResult || String(item.visitResult).trim().toLowerCase() !== String(item.visitStatus || "").trim().toLowerCase()) ? `<span class="inline-block px-2.5 py-1 rounded-lg text-[10px]" style="${outcomeStyle}">
                   ${escapeHtml(item.visitStatus)}
-                </span>
+                </span>` : ''}
                 ${item.visitResult ? `<div class="text-[10px] text-slate-600 font-semibold mt-1">${escapeHtml(item.visitResult)}</div>` : ''}
               </td>
               <td class="py-3 px-4 whitespace-nowrap">
@@ -7403,15 +7403,16 @@ Add New Stop
       let rows = '';
       for (let i = 0; i < list.length; i += PER) {
         rows += '<tr>' + list.slice(i, i + PER).map(([id, label]) =>
-          `<td valign="top" style="padding: 0 8px 6px 0; width: 150px;"><img src="/_blob/${escapeHtml(id)}" alt="${escapeHtml(label)}" width="150" style="width: 150px; max-width: 150px; height: auto; border: 1px solid #cad4e2; border-radius: 6px; display: block;"><div style="font-size: 10px; color: #93a3b9; margin-top: 2px;">${escapeHtml(label)}</div></td>`
+          `<td valign="top" style="padding: 0 8px 6px 0; width: 150px;"><img src="/_blob/${escapeHtml(id)}" alt="${escapeHtml(label)}" width="150" height="113" style="width: 150px; max-width: 150px; height: 113px; object-fit: contain; background: #ffffff; border: 1px solid #cad4e2; border-radius: 6px; display: block;"><div style="font-size: 10px; color: #93a3b9; margin-top: 2px;">${escapeHtml(label)}</div></td>`
         ).join('') + '</tr>';
       }
       return `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse;">${rows}</table>`;
     }
 
     const emailImgCache = new Map();
-    async function blobToEmbeddedImage(id) {
-      if (emailImgCache.has(id)) return emailImgCache.get(id);
+    async function blobToEmbeddedImage(id, framed = false) {
+      const cacheKey = id + (framed ? ":frame" : "");
+      if (emailImgCache.has(cacheKey)) return emailImgCache.get(cacheKey);
       let blob = null;
       try { const res = await fetch('/_blob/' + id); if (res.ok) { const b0 = await res.blob(); if (b0 && b0.size > 0 && /^image\//.test(b0.type || 'image/')) blob = b0; } } catch (e) {}
       if (!blob && window.__mrpBlobData) {
@@ -7421,16 +7422,18 @@ Add New Stop
       }
       if (!blob) throw new Error('photo not found');
       const bmp = await createImageBitmap(blob);
-      const scale = Math.min(1, 560 / Math.max(bmp.width, bmp.height));
+      const scale = framed ? Math.min(560 / bmp.width, 420 / bmp.height) : Math.min(1, 560 / Math.max(bmp.width, bmp.height));
       const c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(bmp.width * scale));
-      c.height = Math.max(1, Math.round(bmp.height * scale));
+      c.width = framed ? 560 : Math.max(1, Math.round(bmp.width * scale));
+      c.height = framed ? 420 : Math.max(1, Math.round(bmp.height * scale));
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, c.width, c.height);
-      ctx.drawImage(bmp, 0, 0, c.width, c.height);
+      const w = bmp.width * scale, h = bmp.height * scale;
+      ctx.drawImage(bmp, (c.width-w)/2, (c.height-h)/2, w, h);
+      bmp.close();
       const url = c.toDataURL('image/jpeg', 0.72);
-      emailImgCache.set(id, url);
+      emailImgCache.set(cacheKey, url);
       return url;
     }
     // Swaps every photo link for an embedded copy so the pictures travel with the pasted email
@@ -7440,8 +7443,9 @@ Add New Stop
       let failed = 0;
       for (const id of ids) {
         try {
+          const framed = await blobToEmbeddedImage(id, true);
           const url = await blobToEmbeddedImage(id);
-          out = out.split(`src="/_blob/${id}"`).join(`src="${url}"`);
+          out = out.replace(/<img\b[^>]*>/g, tag => tag.includes(`src="/_blob/${id}"`) ? tag.replace(`src="/_blob/${id}"`, `src="${tag.includes('height="113"') ? framed : url}"`) : tag);
         } catch (e) {
           failed++;
           // A photo that cannot be read is left out rather than sent as a broken picture
@@ -7516,9 +7520,9 @@ Add New Stop
                 ${s.visitDate || '—'}
               </td>
               <td style="padding: 12px 10px; vertical-align: top; white-space: nowrap;">
-                <span style="display: inline-block; padding: 4px 8px; border-radius: 6px; font-size: 10px; ${outcomeStyle}">
+                ${(!s.visitResult || String(s.visitResult).trim().toLowerCase() !== String(s.visitStatus || "").trim().toLowerCase()) ? `<span style="display: inline-block; padding: 4px 8px; border-radius: 6px; font-size: 10px; ${outcomeStyle}">
                   ${escapeHtml(s.visitStatus)}
-                </span>
+                </span>` : ''}
                 ${s.visitResult ? `<br><span style="color: #475569; font-size: 11px;">${escapeHtml(s.visitResult)}</span>` : ''}
               </td>
               <td style="padding: 12px 10px; vertical-align: top; white-space: nowrap;">
