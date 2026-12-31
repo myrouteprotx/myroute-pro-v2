@@ -13590,6 +13590,19 @@ html.mrp-introing body > *:not(#mrpIntro):not(#mrpAuth):not(#mrpNewPw){visibilit
       logo.src = 'mymarket-logo.png?v=1';
       logo.alt = 'MyMarket Pro';
       logo.style.cssText = 'position:absolute;inset:2.5%;width:95%;height:95%;max-width:none;max-height:none;object-fit:contain;border:0;border-radius:0;box-shadow:none;opacity:1;filter:saturate(1.15);mix-blend-mode:normal';
+      logo.addEventListener('load',function(){
+        try {
+          var canvas=document.createElement('canvas');canvas.width=logo.naturalWidth;canvas.height=logo.naturalHeight;
+          var ctx=canvas.getContext('2d');ctx.drawImage(logo,0,0);
+          var im=ctx.getImageData(0,0,canvas.width,canvas.height),a=im.data,w=canvas.width,h=canvas.height;
+          var seen=new Uint8Array(w*h),queue=new Int32Array(w*h),head=0,tail=0;
+          function add(p){if(p<0||p>=w*h||seen[p])return;seen[p]=1;var k=p*4;if(Math.min(a[k],a[k+1],a[k+2])>=220&&Math.max(a[k],a[k+1],a[k+2])-Math.min(a[k],a[k+1],a[k+2])<25){queue[tail++]=p;}}
+          for(var x=0;x<w;x++){add(x);add((h-1)*w+x)}for(var y=0;y<h;y++){add(y*w);add(y*w+w-1)}
+          while(head<tail){var p=queue[head++];a[p*4+3]=0;if(p%w)add(p-1);if(p%w<w-1)add(p+1);add(p-w);add(p+w);}
+          ctx.putImageData(im,0,0);logo.src=canvas.toDataURL('image/png');
+        }catch(e){}
+      },{once:true});
+      logo.style.maskImage='linear-gradient(to right,transparent,black 2%,black 98%,transparent)';
       splash.appendChild(logo);
       document.body.appendChild(splash);
       html.classList.remove('mrp-login-transition','mrp-startup-locked','mrp-introing');
