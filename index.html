@@ -13585,11 +13585,11 @@ html.mrp-introing body > *:not(#mrpIntro):not(#mrpAuth):not(#mrpNewPw){visibilit
       var splash = document.createElement('div');
       splash.id = 'mrpIntro';
       splash.setAttribute('aria-hidden','true');
-      splash.style.cssText = 'position:fixed;inset:0;z-index:99000;display:grid;place-items:center;background:#0b1127;transition:opacity 600ms ease;pointer-events:auto';
+      splash.style.cssText = 'position:fixed;inset:0;z-index:99000;display:grid;place-items:center;background:#0b1127;transition:opacity 600ms ease;pointer-events:auto;border:0;box-shadow:none';
       var logo = document.createElement('img');
       logo.src = 'mymarket-logo.png?v=1';
       logo.alt = 'MyMarket Pro';
-      logo.style.cssText = 'width:min(78vw,850px);max-height:80vh;object-fit:contain';
+      logo.style.cssText = 'position:absolute;inset:2.5%;width:95%;height:95%;max-width:none;max-height:none;object-fit:contain;border:0;border-radius:0;box-shadow:none;mix-blend-mode:multiply';
       splash.appendChild(logo);
       document.body.appendChild(splash);
       html.classList.remove('mrp-login-transition','mrp-startup-locked','mrp-introing');
