@@ -7477,7 +7477,9 @@ Add New Stop
     // Mark the whole report as "do not proofread" so Outlook, Word and Apple Mail show no squiggly lines
     function markNoProof(html) {
       try {
-        const doc = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html');
+        const doc = new DOMParser().parseFromString('<body>' + html + '<script>
+(function(){function fix(){document.querySelectorAll('img[src*="/_blob/demo-card-"],a[href*="/_blob/demo-card-"]').forEach(function(el){var attr=el.tagName==='IMG'?'src':'href',id=el.getAttribute(attr).split('/_blob/demo-card-')[1];if(!id)return;var v=typeof visits!=='undefined'&&visits.find(function(v){return String(v.id)===id||v.cardPhotoId==='demo-card-'+id});if(!v)return;var esc=function(t){return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')};var svg='<svg xmlns="http://www.w3.org/2000/svg" width="900" height="510"><rect width="900" height="510" fill="#f7fafc"/><rect width="900" height="130" fill="#17354b"/><g font-family="Arial"><text x="30" y="65" font-size="28" fill="white">'+esc(v.businessName)+'</text><text x="30" y="105" font-size="18" fill="white">DEMONSTRATION CARD</text><text x="30" y="210" font-size="34" fill="#17354b">'+esc(v.clientName)+'</text><text x="30" y="260" font-size="24">'+esc(v.clientRole)+'</text><text x="30" y="320" font-size="24">'+esc(v.phone)+'</text><text x="30" y="365" font-size="24">'+esc(v.email)+'</text><text x="30" y="420" font-size="21">'+esc(v.streetAddress)+'</text></g></svg>';var url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));el.setAttribute(attr,url);if(el.tagName==='IMG'){el.onerror=null;el.style.display='';if(el.parentElement)el.parentElement.style.display='';}})}new MutationObserver(fix).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['src','href']});fix();})();
+</script></body>', 'text/html');
         doc.body.querySelectorAll('*').forEach(el => {
           const tag = el.tagName.toLowerCase();
           if (tag === 'img' || tag === 'br') return;
