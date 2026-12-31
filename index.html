@@ -13579,7 +13579,24 @@ html.mrp-introing body > *:not(#mrpIntro):not(#mrpAuth):not(#mrpNewPw){visibilit
   function startAfterAuth() {
     if (introStarted || !window.__mrpUid || !window.__mrpRole || document.readyState === 'loading' || document.getElementById('mrpAuth') || document.getElementById('mrpNewPw')) return;
     introStarted = true;
-    if (introDisabled) { document.documentElement.classList.remove('mrp-login-transition', 'mrp-startup-locked'); return; }
+    if (introDisabled) {
+      var html = document.documentElement;
+      if (window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { html.classList.remove('mrp-login-transition', 'mrp-startup-locked'); return; }
+      var splash = document.createElement('div');
+      splash.id = 'mrpIntro';
+      splash.setAttribute('aria-hidden','true');
+      splash.style.cssText = 'position:fixed;inset:0;z-index:99000;display:grid;place-items:center;background:#0b1127;transition:opacity 600ms ease;pointer-events:auto';
+      var logo = document.createElement('img');
+      logo.src = 'mymarket-logo.png?v=1';
+      logo.alt = 'MyMarket Pro';
+      logo.style.cssText = 'width:min(78vw,850px);max-height:80vh;object-fit:contain';
+      splash.appendChild(logo);
+      document.body.appendChild(splash);
+      html.classList.remove('mrp-login-transition','mrp-startup-locked','mrp-introing');
+      setTimeout(function(){ splash.style.opacity='0'; },1400);
+      setTimeout(function(){ splash.remove(); },2000);
+      return;
+    }
     try { start(); } catch (e) { document.documentElement.classList.remove('mrp-login-transition', 'mrp-introing', 'mrp-startup-locked'); var failedIntro = document.getElementById('mrpIntro'); if (failedIntro) failedIntro.remove(); }
   }
   window.addEventListener('mrp-authenticated', startAfterAuth);
