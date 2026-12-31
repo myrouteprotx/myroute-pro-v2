@@ -13589,7 +13589,7 @@ html.mrp-introing body > *:not(#mrpIntro):not(#mrpAuth):not(#mrpNewPw){visibilit
       var logo = document.createElement('img');
       logo.src = 'mymarket-logo.png?v=1';
       logo.alt = 'MyMarket Pro';
-      logo.style.cssText = 'position:absolute;inset:2.5%;width:95%;height:95%;max-width:none;max-height:none;object-fit:contain;border:0;border-radius:0;box-shadow:none;opacity:1;filter:saturate(1.15);mix-blend-mode:normal';
+      logo.style.cssText = 'position:absolute;inset:2.5%;width:95%;height:95%;max-width:none;max-height:none;object-fit:contain;border:0;border-radius:0;box-shadow:none;opacity:1;filter:none;mix-blend-mode:normal';
       logo.addEventListener('load',function(){
         try {
           var canvas=document.createElement('canvas');canvas.width=logo.naturalWidth;canvas.height=logo.naturalHeight;
@@ -13602,7 +13602,9 @@ html.mrp-introing body > *:not(#mrpIntro):not(#mrpAuth):not(#mrpNewPw){visibilit
           ctx.putImageData(im,0,0);logo.src=canvas.toDataURL('image/png');
         }catch(e){}
       },{once:true});
-      logo.style.maskImage='linear-gradient(to right,transparent,black 2%,black 98%,transparent)';
+      logo.style.maskImage='none';
+      logo.style.visibility='hidden';
+      logo.addEventListener('load',function(){logo.style.visibility='visible';});
       splash.appendChild(logo);
       document.body.appendChild(splash);
       html.classList.remove('mrp-login-transition','mrp-startup-locked','mrp-introing');
